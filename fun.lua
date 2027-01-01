@@ -1,9 +1,10 @@
 -- fun.lua
--- Character fun actions, NameTag changer, inventory slot overrider, info counters, pickable fake items, and local Glisten dialogue
+-- Character fun actions, NameTag changer, inventory slot overrider, info counters, pickable fake items, and in-game Glisten/Vee helpers
 
 return function(ctx)
 	local ReplicatedStorage = ctx.services.ReplicatedStorage
 	local RunService = ctx.services.RunService
+	local workspace = ctx.services.Workspace or game:GetService("Workspace")
 	local lp = ctx.lp
 	local state = ctx.state
 	local fns = ctx.fns
@@ -11,11 +12,15 @@ return function(ctx)
 	state.spawnedFakeItems = state.spawnedFakeItems or {}
 	state.fakeItemPromptConns = state.fakeItemPromptConns or {}
 	state.glistenDialogueText = state.glistenDialogueText or ""
-	state.glistenDialogueWait = state.glistenDialogueWait or 2
-	state.glistenDialogueDuration = state.glistenDialogueDuration or 5
-	state.glistenDialogueRunning = false
+	state.veePopupTexture = state.veePopupTexture or nil
 
 	local FAKE_MARKER_NAME = "IsCyanFakeItem"
+	local DEFAULT_VEE_TEXTURES = {
+		"rbxassetid://136371163511611",
+		"rbxassetid://119960326838607",
+		"rbxassetid://115036728029758",
+		"rbxassetid://138767367991230",
+	}
 
 	local function getTargetItemsFolder()
 		local floorObj = fns.getFloorFolder and fns.getFloorFolder() or nil
@@ -48,39 +53,18 @@ return function(ctx)
 		marker.Parent = inst
 	end
 
-	local function getMonsterDialogueEvent()
-		local eventsFolder = ReplicatedStorage:FindFirstChild("Events")
-		return eventsFolder and eventsFolder:FindFirstChild("MonsterDialogueEvent") or nil
+	local function getEventsFolder()
+		return ReplicatedStorage:FindFirstChild("Events")
 	end
 
-	local function splitDialogueLines(rawText)
-		local lines = {}
-		local normalized = string.gsub(tostring(rawText or ""), "\r\n", "\n")
-		normalized = string.gsub(normalized, "\r", "\n")
-		normalized = string.gsub(normalized, "|", "\n")
-		for part in string.gmatch(normalized, "[^\n]+") do
-			local trimmed = string.match(part, "^%s*(.-)%s*$")
-			if trimmed and trimmed ~= "" then
-				table.insert(lines, trimmed)
-			end
-		end
-		return lines
-	end
-
-	function fns.fireLocalGlistenDialogue(messageText, duration)
-		local dialogueEvent = getMonsterDialogueEvent()
-		if not dialogueEvent or type(getconnections) ~= "function" then
+	local function fireLocalEventConnections(remoteEvent, ...)
+		if not remoteEvent or type(getconnections) ~= "function" then
 			return false
 		end
-		local textToShow = tostring(messageText or "")
-		if textToShow == "" then
-			return false
-		end
-		local dur = tonumber(duration) or tonumber(state.glistenDialogueDuration) or 5
 		local firedAny = false
-		for _, conn in ipairs(getconnections(dialogueEvent.OnClientEvent)) do
+		for _, conn in ipairs(getconnections(remoteEvent.OnClientEvent)) do
 			if conn.Function then
-				local ok = pcall(conn.Function, "GlistenMonster", textToShow, dur)
+				local ok = pcall(conn.Function, ...)
 				if ok then
 					firedAny = true
 				end
@@ -89,41 +73,79 @@ return function(ctx)
 		return firedAny
 	end
 
-	function fns.sendGlistenDialogueSequence(rawText, waitSec, durationSec)
-		if state.glistenDialogueRunning then
+	function fns.sendSingleGlistenDialogue(messageText)
+		if not (fns.isInGame and fns.isInGame()) then
 			return false
 		end
-		local lines = splitDialogueLines(rawText)
-		if #lines == 0 then
-			lines = { "Hello? Anyone out there...?" }
-		end
-		local delayBetween = math.max(0, tonumber(waitSec) or tonumber(state.glistenDialogueWait) or 2)
-		local dur = tonumber(durationSec) or tonumber(state.glistenDialogueDuration) or 5
+		local eventsFolder = getEventsFolder()
+		local dialogueEvent = eventsFolder and eventsFolder:FindFirstChild("MonsterDialogueEvent")
+		local trimmed = string.match(tostring(messageText or ""), "^%s*(.-)%s*$")
+		local textToShow = (trimmed and trimmed ~= "") and trimmed or "Hello? Anyone out there...?"
+		return fireLocalEventConnections(dialogueEvent, "GlistenMonster", textToShow, 5)
+	end
 
-		state.glistenDialogueRunning = true
-		if state.refreshes.glisten_send then
-			state.refreshes.glisten_send()
+	local function collectExistingVeeTextures()
+		local textures = {}
+		local seen = {}
+		local function addTexture(val)
+			if typeof(val) == "string" and val ~= "" and not seen[val] then
+				seen[val] = true
+				table.insert(textures, val)
+			end
 		end
 
-		task.spawn(function()
-			for idx, line in ipairs(lines) do
-				if state.destroyed then
-					break
-				end
-				fns.fireLocalGlistenDialogue(line, dur)
-				if idx < #lines and delayBetween > 0 then
-					local elapsed = 0
-					while elapsed < delayBetween and not state.destroyed do
-						elapsed += task.wait(math.min(0.1, delayBetween - elapsed))
+		local roots = {}
+		local floorObj = fns.getFloorFolder and fns.getFloorFolder() or nil
+		if floorObj then
+			table.insert(roots, floorObj)
+		end
+		table.insert(roots, workspace)
+
+		for _, rootObj in ipairs(roots) do
+			for _, desc in ipairs(rootObj:GetDescendants()) do
+				if desc.Name == "TargetAbilityConfig" then
+					for _, child in ipairs(desc:GetChildren()) do
+						addTexture(child:GetAttribute("Texture"))
+						local texObj = child:FindFirstChild("Texture")
+						if texObj and texObj:IsA("ValueBase") then
+							addTexture(texObj.Value)
+						end
+						if child:IsA("Decal") or child:IsA("Texture") or child:IsA("ImageLabel") or child:IsA("ImageButton") then
+							addTexture(child.Texture or child.Image)
+						end
 					end
 				end
 			end
-			state.glistenDialogueRunning = false
-			if state.refreshes.glisten_send then
-				state.refreshes.glisten_send()
+		end
+
+		if #textures == 0 then
+			for _, tex in ipairs(DEFAULT_VEE_TEXTURES) do
+				addTexture(tex)
 			end
-		end)
-		return true
+		end
+
+		return textures
+	end
+
+	function fns.getVeePopupTextureOptions()
+		return collectExistingVeeTextures()
+	end
+
+	function fns.fireLocalVeePopup(chosenTexture)
+		if not (fns.isInGame and fns.isInGame()) then
+			return false
+		end
+		local eventsFolder = getEventsFolder()
+		local popupEvent = eventsFolder and eventsFolder:FindFirstChild("PopUpEvent")
+		local textures = collectExistingVeeTextures()
+		local tex = chosenTexture or state.veePopupTexture
+		if not tex or tex == "" then
+			tex = textures[math.random(1, #textures)]
+		end
+		if not tex or tex == "" then
+			return false
+		end
+		return fireLocalEventConnections(popupEvent, tex)
 	end
 
 	function fns.getNameTagFrame(char)
@@ -738,6 +760,9 @@ return function(ctx)
 	end
 	ctx.actionMap["fun_clearfakeitems"] = fns.clearFakeItems
 	ctx.actionMap["fun_glistendialogue"] = function()
-		fns.sendGlistenDialogueSequence(state.glistenDialogueText, state.glistenDialogueWait, state.glistenDialogueDuration)
+		fns.sendSingleGlistenDialogue(state.glistenDialogueText)
+	end
+	ctx.actionMap["fun_veepopup"] = function()
+		fns.fireLocalVeePopup(state.veePopupTexture)
 	end
 end
