@@ -699,6 +699,21 @@ return function(ctx)
 		end)
 		addMainRow(bItemEsp, bItemEspH, "ingame")
 
+		local bMonsterBox, bMonsterBoxH = makeToggleBtn(extraMainList, "Monster Box", 0, "monster_hitbox", function()
+			return state.monsterHitboxEnabled
+		end, function()
+			fns.setMonsterHitboxEnabled(not state.monsterHitboxEnabled)
+		end)
+		addMainRow(bMonsterBox, bMonsterBoxH, "ingame")
+
+		local sMonsterBox, sMonsterBoxH = makeSlider(extraMainList, "Box Size", 5, 80, state.monsterHitboxSize, 0, function(v)
+			state.monsterHitboxSize = v
+			if state.monsterHitboxEnabled then
+				fns.updateMonsterHitboxes()
+			end
+		end)
+		addMainRow(sMonsterBox, sMonsterBoxH, "ingame")
+
 		local function layoutMainRows(inGame)
 			local curYByParent = {
 				[mainList] = 4,
@@ -2422,6 +2437,7 @@ return function(ctx)
 			{ "esp_machines", "ESP: Machine ESP", "ingame", bindRightList },
 			{ "esp_twisteds", "ESP: Twisted ESP", "ingame", bindRightList },
 			{ "esp_items", "ESP: Item ESP", "ingame", bindRightList },
+			{ "main_monsterhitbox", "Main: Monster Box", "ingame", bindRightList },
 			{ "fun_glistendialogue", "Fun: Send Glisten Dialogue", "ingame", bindRightList },
 			{ "fun_veepopup", "Fun: Send Vee Popup", "ingame", bindRightList },
 			{ "fun_overrideslot", "Fun: Override Slot", "ingame", bindRightList },
