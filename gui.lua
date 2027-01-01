@@ -867,7 +867,7 @@ return function(ctx)
 		end)
 		addFunRow(bKill, bKillH, "any")
 
-		local glHdr, glHdrH = makeMiniHdr(funList, "Glisten & Vee (In-Game)", 0)
+		local glHdr, glHdrH = makeMiniHdr(funList, "Visual Twisted Whatever", 0)
 		addFunRow(glHdr, glHdrH, "ingame")
 
 		local glInput, glInputH = makeInputBox(funList, "Glisten message (5s)...", 0, function(txt)
