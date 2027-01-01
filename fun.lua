@@ -1,5 +1,5 @@
 -- fun.lua
--- Character fun actions, NameTag changer, inventory slot overrider, info counters, and pickable fake items
+-- Character fun actions, NameTag changer, inventory slot overrider, info counters, pickable fake items, and local Glisten dialogue
 
 return function(ctx)
 	local ReplicatedStorage = ctx.services.ReplicatedStorage
@@ -10,6 +10,10 @@ return function(ctx)
 
 	state.spawnedFakeItems = state.spawnedFakeItems or {}
 	state.fakeItemPromptConns = state.fakeItemPromptConns or {}
+	state.glistenDialogueText = state.glistenDialogueText or ""
+	state.glistenDialogueWait = state.glistenDialogueWait or 2
+	state.glistenDialogueDuration = state.glistenDialogueDuration or 5
+	state.glistenDialogueRunning = false
 
 	local FAKE_MARKER_NAME = "IsCyanFakeItem"
 
@@ -42,6 +46,84 @@ return function(ctx)
 		marker.Name = FAKE_MARKER_NAME
 		marker.Value = true
 		marker.Parent = inst
+	end
+
+	local function getMonsterDialogueEvent()
+		local eventsFolder = ReplicatedStorage:FindFirstChild("Events")
+		return eventsFolder and eventsFolder:FindFirstChild("MonsterDialogueEvent") or nil
+	end
+
+	local function splitDialogueLines(rawText)
+		local lines = {}
+		local normalized = string.gsub(tostring(rawText or ""), "\r\n", "\n")
+		normalized = string.gsub(normalized, "\r", "\n")
+		normalized = string.gsub(normalized, "|", "\n")
+		for part in string.gmatch(normalized, "[^\n]+") do
+			local trimmed = string.match(part, "^%s*(.-)%s*$")
+			if trimmed and trimmed ~= "" then
+				table.insert(lines, trimmed)
+			end
+		end
+		return lines
+	end
+
+	function fns.fireLocalGlistenDialogue(messageText, duration)
+		local dialogueEvent = getMonsterDialogueEvent()
+		if not dialogueEvent or type(getconnections) ~= "function" then
+			return false
+		end
+		local textToShow = tostring(messageText or "")
+		if textToShow == "" then
+			return false
+		end
+		local dur = tonumber(duration) or tonumber(state.glistenDialogueDuration) or 5
+		local firedAny = false
+		for _, conn in ipairs(getconnections(dialogueEvent.OnClientEvent)) do
+			if conn.Function then
+				local ok = pcall(conn.Function, "GlistenMonster", textToShow, dur)
+				if ok then
+					firedAny = true
+				end
+			end
+		end
+		return firedAny
+	end
+
+	function fns.sendGlistenDialogueSequence(rawText, waitSec, durationSec)
+		if state.glistenDialogueRunning then
+			return false
+		end
+		local lines = splitDialogueLines(rawText)
+		if #lines == 0 then
+			lines = { "Hello? Anyone out there...?" }
+		end
+		local delayBetween = math.max(0, tonumber(waitSec) or tonumber(state.glistenDialogueWait) or 2)
+		local dur = tonumber(durationSec) or tonumber(state.glistenDialogueDuration) or 5
+
+		state.glistenDialogueRunning = true
+		if state.refreshes.glisten_send then
+			state.refreshes.glisten_send()
+		end
+
+		task.spawn(function()
+			for idx, line in ipairs(lines) do
+				if state.destroyed then
+					break
+				end
+				fns.fireLocalGlistenDialogue(line, dur)
+				if idx < #lines and delayBetween > 0 then
+					local elapsed = 0
+					while elapsed < delayBetween and not state.destroyed do
+						elapsed += task.wait(math.min(0.1, delayBetween - elapsed))
+					end
+				end
+			end
+			state.glistenDialogueRunning = false
+			if state.refreshes.glisten_send then
+				state.refreshes.glisten_send()
+			end
+		end)
+		return true
 	end
 
 	function fns.getNameTagFrame(char)
@@ -123,6 +205,55 @@ return function(ctx)
 	local function getCharInventoryFolder()
 		local char = lp.Character
 		return char and char:FindFirstChild("Inventory") or nil
+	end
+
+	local function isSlotEmpty(slotObj)
+		if not slotObj then
+			return false
+		end
+		if slotObj:IsA("ValueBase") then
+			local v = slotObj.Value
+			if v == nil then
+				return true
+			end
+			if typeof(v) == "string" then
+				local cleaned = string.lower(string.match(v, "^%s*(.-)%s*$") or "")
+				return cleaned == "" or cleaned == "none" or cleaned == "empty" or cleaned == "nil"
+			end
+			return false
+		end
+		return #slotObj:GetChildren() == 0
+	end
+
+	local function findAvailableInventorySlot()
+		local invFolder = getCharInventoryFolder()
+		if not invFolder then
+			return state.pickedSlotName
+		end
+
+		local orderedSlots = {}
+		local seen = {}
+		for _, sName in ipairs(state.slotChoices or { "Slot1", "Slot2", "Slot3" }) do
+			local child = invFolder:FindFirstChild(sName)
+			if child and not seen[child] then
+				seen[child] = true
+				table.insert(orderedSlots, child)
+			end
+		end
+		for _, child in ipairs(invFolder:GetChildren()) do
+			if not seen[child] then
+				seen[child] = true
+				table.insert(orderedSlots, child)
+			end
+		end
+
+		for _, slotChild in ipairs(orderedSlots) do
+			if isSlotEmpty(slotChild) then
+				return slotChild.Name
+			end
+		end
+
+		return state.pickedSlotName
 	end
 
 	local function getSlotValueObj(slotName)
@@ -460,7 +591,8 @@ return function(ctx)
 			if plr ~= lp then
 				return
 			end
-			fns.applySlotOverride(state.pickedSlotName, opt.name)
+			local targetSlot = findAvailableInventorySlot()
+			fns.applySlotOverride(targetSlot, opt.name)
 			for i = #state.spawnedFakeItems, 1, -1 do
 				if state.spawnedFakeItems[i] == clone then
 					table.remove(state.spawnedFakeItems, i)
@@ -605,4 +737,7 @@ return function(ctx)
 		fns.spawnFakeItem(state.pickedFakeItem)
 	end
 	ctx.actionMap["fun_clearfakeitems"] = fns.clearFakeItems
+	ctx.actionMap["fun_glistendialogue"] = function()
+		fns.sendGlistenDialogueSequence(state.glistenDialogueText, state.glistenDialogueWait, state.glistenDialogueDuration)
+	end
 end
