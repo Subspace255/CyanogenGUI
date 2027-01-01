@@ -826,7 +826,7 @@ return function(ctx)
 	do
 		local _, funList = makeSectionBox(funPage, "Fun", 10, 10, colW, secH)
 		local _, guideInner = makeSectionBox(funPage, "Guide", 20 + colW, 10, colW, secH)
-		makeGuide(guideInner, "-- Fun Options --\nSpin, Trip, Backflip,\nReset Character.\n\n-- Name Changer --\nEdit DisplayName and\nUserName on your NameTag\nwith restore support.\n\n-- Glisten Dialogue --\nLocal preview for\nGlistenMonster lines.\nSeparate multiple lines\nwith | or new lines.\n\n-- In-Game Slot Overrider --\nSlot1, Slot2, or Slot3 in\nCharacter.Inventory.\n\n-- Fake Items --\nCollidable & unanchored.")
+		makeGuide(guideInner, "-- Fun Options --\nSpin, Trip, Backflip,\nReset Character.\n\n-- In-Game Glisten & Vee --\nSingle Glisten line (5s)\nand Vee popup using\nexisting textures.\n\n-- Name Changer --\nEdit DisplayName and\nUserName on your NameTag\nwith restore support.\n\n-- In-Game Slot Overrider --\nSlot1, Slot2, or Slot3 in\nCharacter.Inventory.\n\n-- Fake Items --\nCollidable & unanchored.")
 
 		local funRows = {}
 		local function addFunRow(inst, height, mode)
@@ -867,23 +867,13 @@ return function(ctx)
 		end)
 		addFunRow(bKill, bKillH, "any")
 
-		local glHdr, glHdrH = makeMiniHdr(funList, "Glisten Dialogue (Local)", 0)
-		addFunRow(glHdr, glHdrH, "any")
+		local glHdr, glHdrH = makeMiniHdr(funList, "Glisten & Vee (In-Game)", 0)
+		addFunRow(glHdr, glHdrH, "ingame")
 
-		local glInput, glInputH = makeInputBox(funList, "Line 1 | Line 2...", 0, function(txt)
+		local glInput, glInputH = makeInputBox(funList, "Glisten message (5s)...", 0, function(txt)
 			state.glistenDialogueText = txt
 		end)
-		addFunRow(glInput, glInputH, "any")
-
-		local sGlWait, sGlWaitH = makeSlider(funList, "Line Wait (sec)", 0, 10, state.glistenDialogueWait or 2, 0, function(v)
-			state.glistenDialogueWait = v
-		end)
-		addFunRow(sGlWait, sGlWaitH, "any")
-
-		local sGlDur, sGlDurH = makeSlider(funList, "Show Duration (sec)", 1, 15, state.glistenDialogueDuration or 5, 0, function(v)
-			state.glistenDialogueDuration = v
-		end)
-		addFunRow(sGlDur, sGlDurH, "any")
+		addFunRow(glInput, glInputH, "ingame")
 
 		local sendGlBtn = Instance.new("TextButton")
 		sendGlBtn.Size = UDim2.new(1, -12, 0, 28)
@@ -898,13 +888,29 @@ return function(ctx)
 		sendGlBtn.AutoButtonColor = false
 		sendGlBtn.Parent = funList
 		bindPressBounce(sendGlBtn, nil)
-		state.refreshes.glisten_send = function()
-			sendGlBtn.Text = state.glistenDialogueRunning and "Sending Dialogue..." or "Send Glisten Dialogue"
-		end
 		sendGlBtn.MouseButton1Click:Connect(function()
-			fns.sendGlistenDialogueSequence(state.glistenDialogueText, state.glistenDialogueWait, state.glistenDialogueDuration)
+			fns.sendSingleGlistenDialogue(state.glistenDialogueText)
 		end)
-		addFunRow(sendGlBtn, 34, "any")
+		addFunRow(sendGlBtn, 34, "ingame")
+
+		local sendVeeBtn = Instance.new("TextButton")
+		sendVeeBtn.Size = UDim2.new(1, -12, 0, 28)
+		sendVeeBtn.Position = UDim2.fromOffset(6, 0)
+		sendVeeBtn.BackgroundColor3 = boxDark
+		sendVeeBtn.BackgroundTransparency = 0.35
+		sendVeeBtn.TextColor3 = textLight
+		sendVeeBtn.Font = Enum.Font.Code
+		sendVeeBtn.TextSize = 12
+		sendVeeBtn.Text = "Send Vee Popup"
+		sendVeeBtn.BorderSizePixel = 0
+		sendVeeBtn.AutoButtonColor = false
+		sendVeeBtn.Parent = funList
+		local sendVeeStroke = addStroke(sendVeeBtn)
+		bindPressBounce(sendVeeBtn, sendVeeStroke)
+		sendVeeBtn.MouseButton1Click:Connect(function()
+			fns.fireLocalVeePopup(state.veePopupTexture)
+		end)
+		addFunRow(sendVeeBtn, 34, "ingame")
 
 		local nameHdr, nameHdrH = makeMiniHdr(funList, "Name Changer", 0)
 		addFunRow(nameHdr, nameHdrH, "any")
@@ -1981,7 +1987,8 @@ return function(ctx)
 			{ "fun_trip", "Fun: Trip", "any" },
 			{ "fun_backflip", "Fun: Backflip", "any" },
 			{ "fun_killself", "Fun: Reset Character", "any" },
-			{ "fun_glistendialogue", "Fun: Send Glisten Dialogue", "any" },
+			{ "fun_glistendialogue", "Fun: Send Glisten Dialogue", "ingame" },
+			{ "fun_veepopup", "Fun: Send Vee Popup", "ingame" },
 			{ "fun_namechanger", "Fun: Name Changer", "any" },
 			{ "fun_overrideslot", "Fun: Override Slot", "ingame" },
 			{ "fun_restoreslot", "Fun: Restore Slot", "ingame" },
