@@ -812,7 +812,7 @@ return function(ctx)
 		end)
 	end
 
-	-- FUN TAB: Left = Lobby / Both, Right = In-Game (Name Changer moved to Skins)
+	-- FUN TAB: Left = Lobby / Both, Right = In-Game
 	do
 		local _, funList = makeSectionBox(funPage, "Lobby / Both", leftX, 10, colW, secH)
 		local _, funExtraList = makeSectionBox(funPage, "In-Game", rightX, 10, colW, secH)
@@ -1399,7 +1399,7 @@ return function(ctx)
 		end)
 	end
 
-	-- SKINS TAB: Left = Lobby / Both (Skins + Fake Skins + Name Changer + Fake Title Selector), Right = In-Game
+	-- SKINS TAB: Left = Lobby / Both, Right = In-Game
 	do
 		local _, skinList = makeSectionBox(skinsPage, "Lobby / Both", leftX, 10, colW, secH)
 		local _, skinExtraList = makeSectionBox(skinsPage, "In-Game", rightX, 10, colW, secH)
@@ -1546,36 +1546,20 @@ return function(ctx)
 		titleDropList.Parent = skinList
 		addStroke(titleDropList, cyan, 1)
 
-		local applyTitleBtn = Instance.new("TextButton")
-		applyTitleBtn.Size = UDim2.new(1, -12, 0, 28)
-		applyTitleBtn.Position = UDim2.fromOffset(6, 0)
-		applyTitleBtn.BackgroundColor3 = cyan
-		applyTitleBtn.BackgroundTransparency = 0.15
-		applyTitleBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
-		applyTitleBtn.Font = Enum.Font.Code
-		applyTitleBtn.TextSize = 12
-		applyTitleBtn.Text = "Apply Fake Title"
-		applyTitleBtn.BorderSizePixel = 0
-		applyTitleBtn.AutoButtonColor = false
-		applyTitleBtn.Parent = skinList
-		bindPressBounce(applyTitleBtn, nil)
-		addSkinRow(applyTitleBtn, 34)
-
-		local restoreTitleBtn = Instance.new("TextButton")
-		restoreTitleBtn.Size = UDim2.new(1, -12, 0, 28)
-		restoreTitleBtn.Position = UDim2.fromOffset(6, 0)
-		restoreTitleBtn.BackgroundColor3 = boxDark
-		restoreTitleBtn.BackgroundTransparency = 0.35
-		restoreTitleBtn.TextColor3 = textLight
-		restoreTitleBtn.Font = Enum.Font.Code
-		restoreTitleBtn.TextSize = 12
-		restoreTitleBtn.Text = "Restore Title"
-		restoreTitleBtn.BorderSizePixel = 0
-		restoreTitleBtn.AutoButtonColor = false
-		restoreTitleBtn.Parent = skinList
-		local restoreTitleStroke = addStroke(restoreTitleBtn)
-		bindPressBounce(restoreTitleBtn, restoreTitleStroke)
-		addSkinRow(restoreTitleBtn, 34)
+		local changeTitleBtn = Instance.new("TextButton")
+		changeTitleBtn.Size = UDim2.new(1, -12, 0, 28)
+		changeTitleBtn.Position = UDim2.fromOffset(6, 0)
+		changeTitleBtn.BackgroundColor3 = cyan
+		changeTitleBtn.BackgroundTransparency = 0.15
+		changeTitleBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+		changeTitleBtn.Font = Enum.Font.Code
+		changeTitleBtn.TextSize = 12
+		changeTitleBtn.Text = "Change Title"
+		changeTitleBtn.BorderSizePixel = 0
+		changeTitleBtn.AutoButtonColor = false
+		changeTitleBtn.Parent = skinList
+		bindPressBounce(changeTitleBtn, nil)
+		addSkinRow(changeTitleBtn, 34)
 
 		-- Right column (In-Game)
 		local hTwisted, hTwistedH = makeMiniHdr(skinExtraList, "Twisted Animations", 4)
@@ -1652,7 +1636,7 @@ return function(ctx)
 				[skinList] = 4,
 				[skinExtraList] = 4,
 			}
-			local fsDropY, fsToggleBaseY, titleDropY, applyTitleBaseY, restoreTitleBaseY = 0, 0, 0, 0, 0
+			local fsDropY, fsToggleBaseY, titleDropY, changeTitleBaseY = 0, 0, 0, 0
 			local twDropY, twToggleBaseY = 0, 0
 
 			for _, row in ipairs(skinRows) do
@@ -1665,10 +1649,8 @@ return function(ctx)
 					fsToggleBaseY = curY
 				elseif row.inst == titleDropBtn then
 					titleDropY = curY
-				elseif row.inst == applyTitleBtn then
-					applyTitleBaseY = curY
-				elseif row.inst == restoreTitleBtn then
-					restoreTitleBaseY = curY
+				elseif row.inst == changeTitleBtn then
+					changeTitleBaseY = curY
 				elseif row.inst == twDropBtn then
 					twDropY = curY
 				elseif row.inst == twToggleBtn then
@@ -1683,15 +1665,14 @@ return function(ctx)
 
 			local titleShift = state.titleDropOpen and (math.min(#state.titleOpts * 26, 130) + 4) or 0
 			titleDropList.Position = UDim2.fromOffset(6, titleDropY + fsShift + 30)
-			applyTitleBtn.Position = UDim2.fromOffset(6, applyTitleBaseY + fsShift + titleShift)
-			restoreTitleBtn.Position = UDim2.fromOffset(6, restoreTitleBaseY + fsShift + titleShift)
+			changeTitleBtn.Position = UDim2.fromOffset(6, changeTitleBaseY + fsShift + titleShift)
 
 			for _, row in ipairs(skinRows) do
-				if row.inst.Parent == skinList and row.inst ~= fsDropBtn and row.inst ~= fsToggleBtn and row.inst ~= titleDropBtn and row.inst ~= applyTitleBtn and row.inst ~= restoreTitleBtn then
+				if row.inst.Parent == skinList and row.inst ~= fsDropBtn and row.inst ~= fsToggleBtn and row.inst ~= titleDropBtn and row.inst ~= changeTitleBtn then
 					local baseY = row.inst.Position.Y.Offset
 					if baseY > fsToggleBaseY and baseY < titleDropY then
 						row.inst.Position = UDim2.fromOffset(6, baseY + fsShift)
-					elseif baseY > restoreTitleBaseY then
+					elseif baseY > changeTitleBaseY then
 						row.inst.Position = UDim2.fromOffset(6, baseY + fsShift + titleShift)
 					end
 				end
@@ -1710,14 +1691,6 @@ return function(ctx)
 					end
 				end
 			end
-		end
-
-		state.uiHooks.syncTitleUi = function()
-			local active = state.titleOverrideActive == true
-			applyTitleBtn.Text = active and "Fake Title Applied  [ON]" or "Apply Fake Title"
-			TweenService:Create(applyTitleBtn, tFast, {
-				BackgroundColor3 = active and Color3.fromRGB(120, 245, 220) or cyan,
-			}):Play()
 		end
 
 		setTitleDropOpen = function(v)
@@ -1784,9 +1757,6 @@ return function(ctx)
 				b.MouseButton1Click:Connect(function()
 					state.pickedTitle = opt
 					setTitleDropOpen(false)
-					if state.titleOverrideActive then
-						fns.applyFakeTitle(opt, lp.Character)
-					end
 				end)
 			end
 			layoutSkinRows()
@@ -1931,16 +1901,13 @@ return function(ctx)
 			rebuildTitleDropdown()
 			setTitleDropOpen(not state.titleDropOpen)
 		end)
-		applyTitleBtn.MouseButton1Click:Connect(function()
+		changeTitleBtn.MouseButton1Click:Connect(function()
 			if not state.pickedTitle then
 				rebuildTitleDropdown()
 			end
 			if state.pickedTitle then
 				fns.applyFakeTitle(state.pickedTitle, lp.Character)
 			end
-		end)
-		restoreTitleBtn.MouseButton1Click:Connect(function()
-			fns.restoreFakeTitle(lp.Character)
 		end)
 
 		fsDropBtn.MouseButton1Click:Connect(function()
@@ -2604,7 +2571,7 @@ return function(ctx)
 			return
 		end
 		state.destroyed = true
-		fns.restoreFakeTitle(lp.Character)
+		fns.clearFakeTitleEnforcer()
 		fns.restoreNameTagOverrides(lp.Character)
 		fns.restoreAllSlotOverrides()
 		if state.no2022MaterialsEnabled then
