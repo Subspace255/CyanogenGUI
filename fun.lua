@@ -12,10 +12,43 @@ return function(ctx)
 	state.fakeItemPromptConns = state.fakeItemPromptConns or {}
 	state.heldFakeItem = state.heldFakeItem or nil
 
+	local FAKE_MARKER_NAME = "IsCyanFakeItem"
+
 	local function notifyFakeSlotUi()
 		if state.uiHooks and state.uiHooks.refreshFakeSlotUi then
 			state.uiHooks.refreshFakeSlotUi()
 		end
+	end
+
+	local function getTargetItemsFolder()
+		local floorObj = fns.getFloorFolder and fns.getFloorFolder() or nil
+		local itemsFolder = floorObj and floorObj:FindFirstChild("Items")
+		return itemsFolder or workspace
+	end
+
+	local function isFakeItemInstance(inst)
+		if not inst or not inst.Parent then
+			return false
+		end
+		local marker = inst:FindFirstChild(FAKE_MARKER_NAME, true)
+		return (marker and marker:IsA("BoolValue") and marker.Value == true)
+			or inst:GetAttribute(FAKE_MARKER_NAME) == true
+	end
+
+	local function attachFakeMarker(inst)
+		if not inst then
+			return
+		end
+		inst:SetAttribute(FAKE_MARKER_NAME, true)
+		local existing = inst:FindFirstChild(FAKE_MARKER_NAME)
+		if existing and existing:IsA("BoolValue") then
+			existing.Value = true
+			return
+		end
+		local marker = Instance.new("BoolValue")
+		marker.Name = FAKE_MARKER_NAME
+		marker.Value = true
+		marker.Parent = inst
 	end
 
 	function fns.getNameTagFrame(char)
@@ -304,6 +337,15 @@ return function(ctx)
 			end
 		end
 		table.clear(state.spawnedFakeItems)
+
+		local itemsFolder = getTargetItemsFolder()
+		if itemsFolder then
+			for _, child in ipairs(itemsFolder:GetChildren()) do
+				if isFakeItemInstance(child) then
+					child:Destroy()
+				end
+			end
+		end
 	end
 
 	function fns.clearFakeSlot()
@@ -369,19 +411,62 @@ return function(ctx)
 		return container:FindFirstChildWhichIsA("BasePart", true)
 	end
 
-	local function attachPickupPrompt(clone, opt, mainPart)
-		local promptAdornee = (clone:IsA("BasePart") and clone) or mainPart
+	local function resolveOrCreatePromptPart(clone, mainPart, spawnCf)
+		local foundPromptInst = clone:FindFirstChild("Prompt", true)
+		if foundPromptInst then
+			if foundPromptInst:IsA("BasePart") or foundPromptInst:IsA("Attachment") then
+				return foundPromptInst
+			end
+			local innerPart = foundPromptInst:FindFirstChildWhichIsA("BasePart", true)
+			if innerPart then
+				return innerPart
+			end
+		end
+
+		if clone:IsA("BasePart") then
+			return clone
+		end
+
+		local anchor = mainPart or (clone:IsA("Model") and clone:FindFirstChildWhichIsA("BasePart", true))
+		local promptPart = Instance.new("Part")
+		promptPart.Name = "Prompt"
+		promptPart.Size = Vector3.new(1, 1, 1)
+		promptPart.Transparency = 1
+		promptPart.CanCollide = false
+		promptPart.Anchored = false
+		promptPart.Massless = true
+		promptPart.CFrame = anchor and anchor.CFrame or spawnCf
+		promptPart.Parent = clone
+
+		if anchor then
+			local w = Instance.new("WeldConstraint")
+			w.Name = "CyanPromptWeld"
+			w.Part0 = anchor
+			w.Part1 = promptPart
+			w.Parent = promptPart
+		end
+		return promptPart
+	end
+
+	local function attachPickupPrompt(clone, opt, mainPart, spawnCf)
+		local promptAdornee = resolveOrCreatePromptPart(clone, mainPart, spawnCf)
 		if not promptAdornee then
 			return
 		end
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.Name = "CyanFakePickupPrompt"
+
+		local prompt = promptAdornee:FindFirstChildWhichIsA("ProximityPrompt", true) or clone:FindFirstChildWhichIsA("ProximityPrompt", true)
+		if not prompt then
+			prompt = Instance.new("ProximityPrompt")
+			prompt.Name = "CyanFakePickupPrompt"
+			prompt.Parent = promptAdornee
+		end
+
 		prompt.ActionText = "Pick Up"
 		prompt.ObjectText = opt.name
 		prompt.HoldDuration = 0
-		prompt.MaxActivationDistance = 10
+		prompt.MaxActivationDistance = 12
 		prompt.RequiresLineOfSight = false
-		prompt.Parent = promptAdornee
+		prompt.Enabled = true
 
 		local conn = prompt.Triggered:Connect(function(plr)
 			if plr ~= lp then
@@ -420,7 +505,11 @@ return function(ctx)
 		if not ok or not clone then
 			return nil
 		end
-		clone.Name = "CyanFakeItem_" .. opt.name
+
+		local targetParent = getTargetItemsFolder()
+		clone.Name = opt.name
+		attachFakeMarker(clone)
+
 		local spawnCf = root.CFrame * CFrame.new(0, 1.5, -4)
 		local mainPart = findMainItemPart(clone)
 		for _, d in ipairs(clone:GetDescendants()) do
@@ -435,7 +524,7 @@ return function(ctx)
 			clone.CanCollide = true
 			clone.Anchored = false
 			clone.CFrame = spawnCf
-			clone.Parent = workspace
+			clone.Parent = targetParent
 		elseif clone:IsA("Model") then
 			if mainPart then
 				mainPart.CanCollide = true
@@ -443,14 +532,15 @@ return function(ctx)
 					clone.PrimaryPart = mainPart
 				end
 			end
-			clone.Parent = workspace
+			clone.Parent = targetParent
 			clone:PivotTo(spawnCf)
 			weldModelParts(clone, mainPart)
 		else
-			clone.Parent = workspace
+			clone.Parent = targetParent
 			weldModelParts(clone, mainPart)
 		end
-		attachPickupPrompt(clone, opt, mainPart)
+
+		attachPickupPrompt(clone, opt, mainPart, spawnCf)
 		table.insert(state.spawnedFakeItems, clone)
 		return clone
 	end
