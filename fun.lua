@@ -16,10 +16,9 @@ return function(ctx)
 
 	local FAKE_MARKER_NAME = "IsCyanFakeItem"
 	local DEFAULT_VEE_TEXTURES = {
-		"rbxassetid://136371163511611",
-		"rbxassetid://119960326838607",
-		"rbxassetid://115036728029758",
-		"rbxassetid://138767367991230",
+		"rbxassetid://106892151698270",
+		"rbxassetid://103820291822106",
+		"rbxassetid://135150592295724",
 	}
 
 	local function getTargetItemsFolder()
