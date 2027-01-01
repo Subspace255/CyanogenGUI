@@ -506,7 +506,9 @@ return function(ctx)
 	local tpPage = makePage()
 	local bindsPage = makePage()
 
-	local fullW = w - 20
+	local colW = (w - 30) / 2
+	local leftX = 10
+	local rightX = 20 + colW
 	local secH = bodyH - 20
 
 	local setFloorItemDropOpen, rebuildFloorItemDropdown
@@ -516,9 +518,10 @@ return function(ctx)
 	local setTwistedDropOpen
 	local setFakeSkinDropOpen, rebuildFakeSkinDropdown
 
-	-- MAIN TAB
+	-- MAIN TAB (Two side-by-side option sections)
 	do
-		local _, mainList = makeSectionBox(mainPage, "Main", 10, 10, fullW, secH)
+		local _, mainList = makeSectionBox(mainPage, "Main", leftX, 10, colW, secH)
+		local _, extraMainList = makeSectionBox(mainPage, "In-Game & ESP", rightX, 10, colW, secH)
 
 		local mainRows = {}
 		local function addMainRow(inst, height, mode)
@@ -600,10 +603,10 @@ return function(ctx)
 		end)
 		addMainRow(bFb, bFbH, "any")
 
-		local igHdr, igHdrH = makeMiniHdr(mainList, "In-Game", 0)
+		local igHdr, igHdrH = makeMiniHdr(extraMainList, "In-Game", 4)
 		addMainRow(igHdr, igHdrH, "ingame")
 
-		local bGte, bGteH = makeToggleBtn(mainList, "Auto GTE", 0, "autogte", function()
+		local bGte, bGteH = makeToggleBtn(extraMainList, "Auto GTE", 0, "autogte", function()
 			return state.autoGteEnabled
 		end, function()
 			state.autoGteEnabled = not state.autoGteEnabled
@@ -611,7 +614,7 @@ return function(ctx)
 		end)
 		addMainRow(bGte, bGteH, "ingame")
 
-		local bTpMach, bTpMachH = makeActionBtn(mainList, "TP to Machine", 0, fns.tpToNearestMachineAndPrompt)
+		local bTpMach, bTpMachH = makeActionBtn(extraMainList, "TP to Machine", 0, fns.tpToNearestMachineAndPrompt)
 		addMainRow(bTpMach, bTpMachH, "ingame")
 
 		local fiDropBtn = Instance.new("TextButton")
@@ -625,7 +628,7 @@ return function(ctx)
 		fiDropBtn.Text = "No Floor Items   v"
 		fiDropBtn.BorderSizePixel = 0
 		fiDropBtn.AutoButtonColor = false
-		fiDropBtn.Parent = mainList
+		fiDropBtn.Parent = extraMainList
 		local fiDropStroke = addStroke(fiDropBtn)
 		bindPressBounce(fiDropBtn, fiDropStroke)
 		addMainRow(fiDropBtn, 34, "ingame")
@@ -642,7 +645,7 @@ return function(ctx)
 		fiDropList.CanvasSize = UDim2.fromOffset(0, 0)
 		fiDropList.Visible = false
 		fiDropList.ZIndex = 28
-		fiDropList.Parent = mainList
+		fiDropList.Parent = extraMainList
 		addStroke(fiDropList, cyan, 1)
 
 		local fiTpBtn = Instance.new("TextButton")
@@ -656,12 +659,12 @@ return function(ctx)
 		fiTpBtn.Text = "TP to Item"
 		fiTpBtn.BorderSizePixel = 0
 		fiTpBtn.AutoButtonColor = false
-		fiTpBtn.Parent = mainList
+		fiTpBtn.Parent = extraMainList
 		local fiTpStroke = addStroke(fiTpBtn)
 		bindPressBounce(fiTpBtn, fiTpStroke)
 		addMainRow(fiTpBtn, 34, "ingame")
 
-		local bMachEsp, bMachEspH = makeToggleBtn(mainList, "Machine ESP", 0, "mach_esp", function()
+		local bMachEsp, bMachEspH = makeToggleBtn(extraMainList, "Machine ESP", 0, "mach_esp", function()
 			return state.machineEspEnabled
 		end, function()
 			state.machineEspEnabled = not state.machineEspEnabled
@@ -669,7 +672,7 @@ return function(ctx)
 		end)
 		addMainRow(bMachEsp, bMachEspH, "ingame")
 
-		local bTwstEsp, bTwstEspH = makeToggleBtn(mainList, "Twisted ESP", 0, "twst_esp", function()
+		local bTwstEsp, bTwstEspH = makeToggleBtn(extraMainList, "Twisted ESP", 0, "twst_esp", function()
 			return state.twistedEspEnabled
 		end, function()
 			state.twistedEspEnabled = not state.twistedEspEnabled
@@ -677,7 +680,7 @@ return function(ctx)
 		end)
 		addMainRow(bTwstEsp, bTwstEspH, "ingame")
 
-		local bItemEsp, bItemEspH = makeToggleBtn(mainList, "Item ESP", 0, "item_esp", function()
+		local bItemEsp, bItemEspH = makeToggleBtn(extraMainList, "Item ESP", 0, "item_esp", function()
 			return state.itemEspEnabled
 		end, function()
 			state.itemEspEnabled = not state.itemEspEnabled
@@ -686,18 +689,24 @@ return function(ctx)
 		addMainRow(bItemEsp, bItemEspH, "ingame")
 
 		local function layoutMainRows(inGame)
-			local curY, fiBtnY, fiTpBaseY = 4, 0, 0
+			local curYByParent = {
+				[mainList] = 4,
+				[extraMainList] = 4,
+			}
+			local fiBtnY, fiTpBaseY = 0, 0
 			for _, row in ipairs(mainRows) do
 				local show = (row.mode == "any") or (row.mode == "ingame" and inGame) or (row.mode == "lobby" and not inGame)
 				row.inst.Visible = show
 				if show then
+					local p = row.inst.Parent
+					local curY = curYByParent[p] or 4
 					row.inst.Position = UDim2.fromOffset(6, curY)
 					if row.inst == fiDropBtn then
 						fiBtnY = curY
 					elseif row.inst == fiTpBtn then
 						fiTpBaseY = curY
 					end
-					curY += row.height
+					curYByParent[p] = curY + row.height
 				end
 			end
 			fiDropList.Position = UDim2.fromOffset(6, fiBtnY + 30)
@@ -803,9 +812,10 @@ return function(ctx)
 		end)
 	end
 
-	-- FUN TAB
+	-- FUN TAB (Two side-by-side option sections)
 	do
-		local _, funList = makeSectionBox(funPage, "Fun", 10, 10, fullW, secH)
+		local _, funList = makeSectionBox(funPage, "Fun", leftX, 10, colW, secH)
+		local _, funExtraList = makeSectionBox(funPage, "Slots, Info & Items", rightX, 10, colW, secH)
 
 		local funRows = {}
 		local function addFunRow(inst, height, mode)
@@ -935,7 +945,7 @@ return function(ctx)
 		end)
 		addFunRow(bRstNameTag, bRstNameTagH, "any")
 
-		local slotHdr, slotHdrH = makeMiniHdr(funList, "Slot Overrider (In-Game)", 0)
+		local slotHdr, slotHdrH = makeMiniHdr(funExtraList, "Slot Overrider (In-Game)", 4)
 		addFunRow(slotHdr, slotHdrH, "ingame")
 
 		local slotDropBtn = Instance.new("TextButton")
@@ -949,7 +959,7 @@ return function(ctx)
 		slotDropBtn.Text = state.pickedSlotName .. "   v"
 		slotDropBtn.BorderSizePixel = 0
 		slotDropBtn.AutoButtonColor = false
-		slotDropBtn.Parent = funList
+		slotDropBtn.Parent = funExtraList
 		local slotDropStroke = addStroke(slotDropBtn)
 		bindPressBounce(slotDropBtn, slotDropStroke)
 		addFunRow(slotDropBtn, 34, "ingame")
@@ -966,7 +976,7 @@ return function(ctx)
 		slotDropList.CanvasSize = UDim2.fromOffset(0, 0)
 		slotDropList.Visible = false
 		slotDropList.ZIndex = 32
-		slotDropList.Parent = funList
+		slotDropList.Parent = funExtraList
 		addStroke(slotDropList, cyan, 1)
 
 		local slotItemDropBtn = Instance.new("TextButton")
@@ -980,7 +990,7 @@ return function(ctx)
 		slotItemDropBtn.Text = "Select Slot Item   v"
 		slotItemDropBtn.BorderSizePixel = 0
 		slotItemDropBtn.AutoButtonColor = false
-		slotItemDropBtn.Parent = funList
+		slotItemDropBtn.Parent = funExtraList
 		local slotItemStroke = addStroke(slotItemDropBtn)
 		bindPressBounce(slotItemDropBtn, slotItemStroke)
 		addFunRow(slotItemDropBtn, 34, "ingame")
@@ -997,7 +1007,7 @@ return function(ctx)
 		slotItemDropList.CanvasSize = UDim2.fromOffset(0, 0)
 		slotItemDropList.Visible = false
 		slotItemDropList.ZIndex = 33
-		slotItemDropList.Parent = funList
+		slotItemDropList.Parent = funExtraList
 		addStroke(slotItemDropList, cyan, 1)
 
 		local applySlotBtn = Instance.new("TextButton")
@@ -1011,7 +1021,7 @@ return function(ctx)
 		applySlotBtn.Text = "Override Slot"
 		applySlotBtn.BorderSizePixel = 0
 		applySlotBtn.AutoButtonColor = false
-		applySlotBtn.Parent = funList
+		applySlotBtn.Parent = funExtraList
 		bindPressBounce(applySlotBtn, nil)
 		addFunRow(applySlotBtn, 34, "ingame")
 
@@ -1026,15 +1036,15 @@ return function(ctx)
 		restoreSlotBtn.Text = "Restore Original Slot"
 		restoreSlotBtn.BorderSizePixel = 0
 		restoreSlotBtn.AutoButtonColor = false
-		restoreSlotBtn.Parent = funList
+		restoreSlotBtn.Parent = funExtraList
 		local restoreSlotStroke = addStroke(restoreSlotBtn)
 		bindPressBounce(restoreSlotBtn, restoreSlotStroke)
 		addFunRow(restoreSlotBtn, 34, "ingame")
 
-		local hInfo, hInfoH = makeMiniHdr(funList, "Info & Machines", 0)
+		local hInfo, hInfoH = makeMiniHdr(funExtraList, "Info & Machines", 0)
 		addFunRow(hInfo, hInfoH, "ingame")
 
-		local bVote, bVoteH = makeToggleBtn(funList, "Voting Screen", 0, "voting", function()
+		local bVote, bVoteH = makeToggleBtn(funExtraList, "Voting Screen", 0, "voting", function()
 			return state.votingEnabled
 		end, function()
 			state.votingEnabled = not state.votingEnabled
@@ -1042,7 +1052,7 @@ return function(ctx)
 		end)
 		addFunRow(bVote, bVoteH, "ingame")
 
-		local bFin, bFinH = makeToggleBtn(funList, "Finished Machines", 0, "finished", function()
+		local bFin, bFinH = makeToggleBtn(funExtraList, "Finished Machines", 0, "finished", function()
 			return state.finishedMachinesEnabled
 		end, function()
 			state.finishedMachinesEnabled = not state.finishedMachinesEnabled
@@ -1050,7 +1060,7 @@ return function(ctx)
 		end)
 		addFunRow(bFin, bFinH, "ingame")
 
-		local stFin, stFinH = makeStepper(funList, "Finished", 0, 50, 1, state.finishedMachinesVal, 0, function(v)
+		local stFin, stFinH = makeStepper(funExtraList, "Finished", 0, 50, 1, state.finishedMachinesVal, 0, function(v)
 			state.finishedMachinesVal = v
 			if state.finishedMachinesEnabled then
 				fns.setNumberInfoState("GeneratorsCompleted", true, state.finishedMachinesVal, "finished")
@@ -1058,7 +1068,7 @@ return function(ctx)
 		end)
 		addFunRow(stFin, stFinH, "ingame")
 
-		local bNeed, bNeedH = makeToggleBtn(funList, "Needed Machines", 0, "needed", function()
+		local bNeed, bNeedH = makeToggleBtn(funExtraList, "Needed Machines", 0, "needed", function()
 			return state.neededMachinesEnabled
 		end, function()
 			state.neededMachinesEnabled = not state.neededMachinesEnabled
@@ -1066,7 +1076,7 @@ return function(ctx)
 		end)
 		addFunRow(bNeed, bNeedH, "ingame")
 
-		local stNeed, stNeedH = makeStepper(funList, "Needed", 0, 50, 1, state.neededMachinesVal, 0, function(v)
+		local stNeed, stNeedH = makeStepper(funExtraList, "Needed", 0, 50, 1, state.neededMachinesVal, 0, function(v)
 			state.neededMachinesVal = v
 			if state.neededMachinesEnabled then
 				fns.setNumberInfoState("RequiredGenerators", true, state.neededMachinesVal, "needed")
@@ -1074,7 +1084,7 @@ return function(ctx)
 		end)
 		addFunRow(stNeed, stNeedH, "ingame")
 
-		local spHdr, spHdrH = makeMiniHdr(funList, "Fake Item Spawner", 0)
+		local spHdr, spHdrH = makeMiniHdr(funExtraList, "Fake Item Spawner", 0)
 		addFunRow(spHdr, spHdrH, "ingame")
 
 		local itemDropBtn = Instance.new("TextButton")
@@ -1088,7 +1098,7 @@ return function(ctx)
 		itemDropBtn.Text = "Select Item   v"
 		itemDropBtn.BorderSizePixel = 0
 		itemDropBtn.AutoButtonColor = false
-		itemDropBtn.Parent = funList
+		itemDropBtn.Parent = funExtraList
 		local itemDropStroke = addStroke(itemDropBtn)
 		bindPressBounce(itemDropBtn, itemDropStroke)
 		addFunRow(itemDropBtn, 34, "ingame")
@@ -1105,7 +1115,7 @@ return function(ctx)
 		itemDropList.CanvasSize = UDim2.fromOffset(0, 0)
 		itemDropList.Visible = false
 		itemDropList.ZIndex = 30
-		itemDropList.Parent = funList
+		itemDropList.Parent = funExtraList
 		addStroke(itemDropList, cyan, 1)
 
 		local spawnItemBtn = Instance.new("TextButton")
@@ -1119,7 +1129,7 @@ return function(ctx)
 		spawnItemBtn.Text = "Spawn Fake Item"
 		spawnItemBtn.BorderSizePixel = 0
 		spawnItemBtn.AutoButtonColor = false
-		spawnItemBtn.Parent = funList
+		spawnItemBtn.Parent = funExtraList
 		bindPressBounce(spawnItemBtn, nil)
 		addFunRow(spawnItemBtn, 34, "ingame")
 
@@ -1134,13 +1144,16 @@ return function(ctx)
 		clearItemsBtn.Text = "Clear Fake Items"
 		clearItemsBtn.BorderSizePixel = 0
 		clearItemsBtn.AutoButtonColor = false
-		clearItemsBtn.Parent = funList
+		clearItemsBtn.Parent = funExtraList
 		local clearItemsStroke = addStroke(clearItemsBtn)
 		bindPressBounce(clearItemsBtn, clearItemsStroke)
 		addFunRow(clearItemsBtn, 34, "ingame")
 
 		local function layoutFunRows(inGame)
-			local curY = 4
+			local curYByParent = {
+				[funList] = 4,
+				[funExtraList] = 4,
+			}
 			local slotBtnY, slotItemBtnY, applySlotBaseY, restoreSlotBaseY = 0, 0, 0, 0
 			local dropBtnY, spawnBaseY, clearBaseY = 0, 0, 0
 
@@ -1148,6 +1161,8 @@ return function(ctx)
 				local show = (row.mode == "any") or (row.mode == "ingame" and inGame) or (row.mode == "lobby" and not inGame)
 				row.inst.Visible = show
 				if show then
+					local p = row.inst.Parent
+					local curY = curYByParent[p] or 4
 					row.inst.Position = UDim2.fromOffset(6, curY)
 					if row.inst == slotDropBtn then
 						slotBtnY = curY
@@ -1164,7 +1179,7 @@ return function(ctx)
 					elseif row.inst == clearItemsBtn then
 						clearBaseY = curY
 					end
-					curY += row.height
+					curYByParent[p] = curY + row.height
 				end
 			end
 
@@ -1428,9 +1443,10 @@ return function(ctx)
 		end)
 	end
 
-	-- SKINS TAB
+	-- SKINS TAB (Two side-by-side option sections)
 	do
-		local _, skinList = makeSectionBox(skinsPage, "Skins", 10, 10, fullW, secH)
+		local _, skinList = makeSectionBox(skinsPage, "Skins", leftX, 10, colW, secH)
+		local _, skinExtraList = makeSectionBox(skinsPage, "Anims & Head", rightX, 10, colW, secH)
 
 		local skinRows = {}
 		local function addSkinRow(inst, height)
@@ -1500,7 +1516,7 @@ return function(ctx)
 		bindPressBounce(fsToggleBtn, fsToggleStroke)
 		addSkinRow(fsToggleBtn, 34)
 
-		local hTwisted, hTwistedH = makeMiniHdr(skinList, "Twisted Animations", 0)
+		local hTwisted, hTwistedH = makeMiniHdr(skinExtraList, "Twisted Animations", 4)
 		addSkinRow(hTwisted, hTwistedH)
 
 		local twDropBtn = Instance.new("TextButton")
@@ -1514,7 +1530,7 @@ return function(ctx)
 		twDropBtn.Text = (state.pickedTwistedPack and state.pickedTwistedPack.name or "Twisted Animations") .. "   v"
 		twDropBtn.BorderSizePixel = 0
 		twDropBtn.AutoButtonColor = false
-		twDropBtn.Parent = skinList
+		twDropBtn.Parent = skinExtraList
 		local twDropStroke = addStroke(twDropBtn)
 		bindPressBounce(twDropBtn, twDropStroke)
 		addSkinRow(twDropBtn, 34)
@@ -1531,7 +1547,7 @@ return function(ctx)
 		twDropList.CanvasSize = UDim2.fromOffset(0, 0)
 		twDropList.Visible = false
 		twDropList.ZIndex = 28
-		twDropList.Parent = skinList
+		twDropList.Parent = skinExtraList
 		addStroke(twDropList, cyan, 1)
 
 		local twToggleBtn = Instance.new("TextButton")
@@ -1545,12 +1561,12 @@ return function(ctx)
 		twToggleBtn.Text = "Twisted Animations  [OFF]"
 		twToggleBtn.BorderSizePixel = 0
 		twToggleBtn.AutoButtonColor = false
-		twToggleBtn.Parent = skinList
+		twToggleBtn.Parent = skinExtraList
 		local twToggleStroke = addStroke(twToggleBtn)
 		bindPressBounce(twToggleBtn, twToggleStroke)
 		addSkinRow(twToggleBtn, 34)
 
-		local hHead, hHeadH = makeMiniHdr(skinList, "Head Texture Swapper", 0)
+		local hHead, hHeadH = makeMiniHdr(skinExtraList, "Head Texture Swapper", 0)
 		addSkinRow(hHead, hHeadH)
 
 		for _, texInfo in ipairs({
@@ -1558,20 +1574,26 @@ return function(ctx)
 			{ key = "BlinkTexture", label = "Use BlinkTexture" },
 			{ key = "HurtTexture", label = "Use HurtTexture" },
 		}) do
-			local b, bH = makeActionBtn(skinList, texInfo.label, 0, function()
+			local b, bH = makeActionBtn(skinExtraList, texInfo.label, 0, function()
 				fns.applySelectedHeadTexture(texInfo.key)
 			end)
 			addSkinRow(b, bH)
 		end
 
-		local bRstHead, bRstHeadH = makeActionBtn(skinList, "Restore Head Texture", 0, function()
+		local bRstHead, bRstHeadH = makeActionBtn(skinExtraList, "Restore Head Texture", 0, function()
 			fns.restoreHeadTexture(lp.Character)
 		end)
 		addSkinRow(bRstHead, bRstHeadH)
 
 		local function layoutSkinRows()
-			local curY, fsDropY, fsToggleBaseY, twDropY, twToggleBaseY = 4, 0, 0, 0, 0
+			local curYByParent = {
+				[skinList] = 4,
+				[skinExtraList] = 4,
+			}
+			local fsDropY, fsToggleBaseY, twDropY, twToggleBaseY = 0, 0, 0, 0
 			for _, row in ipairs(skinRows) do
+				local p = row.inst.Parent
+				local curY = curYByParent[p] or 4
 				row.inst.Position = UDim2.fromOffset(6, curY)
 				if row.inst == fsDropBtn then
 					fsDropY = curY
@@ -1582,26 +1604,23 @@ return function(ctx)
 				elseif row.inst == twToggleBtn then
 					twToggleBaseY = curY
 				end
-				curY += row.height
+				curYByParent[p] = curY + row.height
 			end
 
 			local fsVisH = state.fakeSkinDropOpen and math.min(#state.fakeSkinOpts * 26, 130) or 0
 			fsDropList.Position = UDim2.fromOffset(6, fsDropY + 30)
 			fsToggleBtn.Position = UDim2.fromOffset(6, fsToggleBaseY + fsVisH + (state.fakeSkinDropOpen and 4 or 0))
 
-			local twShift = fsVisH + (state.fakeSkinDropOpen and 4 or 0)
 			local twVisH = state.twistedDropOpen and math.min(#state.twistedAnimPacks * 26, 130) or 0
-			twDropList.Position = UDim2.fromOffset(6, twDropY + twShift + 30)
-			twToggleBtn.Position = UDim2.fromOffset(6, twToggleBaseY + twShift + twVisH + (state.twistedDropOpen and 4 or 0))
+			twDropList.Position = UDim2.fromOffset(6, twDropY + 30)
+			twToggleBtn.Position = UDim2.fromOffset(6, twToggleBaseY + twVisH + (state.twistedDropOpen and 4 or 0))
 
-			local afterTwShift = twShift + twVisH + (state.twistedDropOpen and 4 or 0)
+			local afterTwShift = twVisH + (state.twistedDropOpen and 4 or 0)
 			for _, row in ipairs(skinRows) do
-				if row.inst ~= fsDropBtn and row.inst ~= fsToggleBtn and row.inst ~= twDropBtn and row.inst ~= twToggleBtn then
+				if row.inst.Parent == skinExtraList and row.inst ~= twDropBtn and row.inst ~= twToggleBtn then
 					local baseY = row.inst.Position.Y.Offset
 					if baseY > twToggleBaseY then
 						row.inst.Position = UDim2.fromOffset(6, baseY + afterTwShift)
-					elseif baseY > fsToggleBaseY then
-						row.inst.Position = UDim2.fromOffset(6, baseY + fsVisH + (state.fakeSkinDropOpen and 4 or 0))
 					end
 				end
 			end
@@ -1809,9 +1828,10 @@ return function(ctx)
 		end
 	end
 
-	-- TELEPORTS TAB
+	-- TELEPORTS TAB (Two side-by-side option sections)
 	do
-		local _, tpList = makeSectionBox(tpPage, "Teleports", 10, 10, fullW, secH)
+		local _, tpList = makeSectionBox(tpPage, "Teleports", leftX, 10, colW, secH)
+		local _, tpQuickList = makeSectionBox(tpPage, "Quick Actions", rightX, 10, colW, secH)
 
 		local tpY = 4
 		local tpHdr, tpStartY = makeMiniHdr(tpList, "Teleports", tpY)
@@ -1859,6 +1879,51 @@ return function(ctx)
 		tpBtn.AutoButtonColor = false
 		tpBtn.Parent = tpList
 		bindPressBounce(tpBtn, nil)
+
+		local qY = 4
+		local _, qHdrH = makeMiniHdr(tpQuickList, "Shortcuts", qY)
+		qY += qHdrH
+
+		local quickTpMachBtn, quickTpMachH = makeActionBtn(tpQuickList, "TP to Nearest Machine", qY, function()
+			if fns.isInGame() then
+				fns.tpToNearestMachineAndPrompt()
+			end
+		end)
+		qY += quickTpMachH
+
+		local quickTpItemBtn, quickTpItemH = makeActionBtn(tpQuickList, "TP to Picked Floor Item", qY, function()
+			if fns.isInGame() then
+				if not state.pickedFloorItem or not state.pickedFloorItem.instance or not state.pickedFloorItem.instance.Parent then
+					if rebuildFloorItemDropdown then
+						rebuildFloorItemDropdown()
+					end
+				end
+				fns.doTpToFloorItem(state.pickedFloorItem)
+			end
+		end)
+		qY += quickTpItemH
+
+		local quickTpFirstBtn, quickTpFirstH = makeActionBtn(tpQuickList, "TP to First Spot", qY, function()
+			if state.activeTpList and state.activeTpList[1] then
+				state.pickedTp = state.activeTpList[1]
+				dropBtn.Text = state.pickedTp.name .. (state.dropOpen and "   ^" or "   v")
+				fns.doTp(state.pickedTp)
+			end
+		end)
+		qY += quickTpFirstH
+
+		local function layoutTpQuickRows(inGame)
+			quickTpMachBtn.Visible = inGame
+			quickTpItemBtn.Visible = inGame
+			local curQ = 28
+			if inGame then
+				quickTpMachBtn.Position = UDim2.fromOffset(6, curQ)
+				curQ += quickTpMachH
+				quickTpItemBtn.Position = UDim2.fromOffset(6, curQ)
+				curQ += quickTpItemH
+			end
+			quickTpFirstBtn.Position = UDim2.fromOffset(6, curQ)
+		end
 
 		setDropOpen = function(v)
 			state.dropOpen = v
@@ -1923,6 +1988,7 @@ return function(ctx)
 		state.uiHooks.rebuildTpDropdown = rebuildTpDropdown
 
 		rebuildTpDropdown()
+		layoutTpQuickRows(fns.isInGame())
 		dropBtn.MouseButton1Click:Connect(function()
 			rebuildTpDropdown()
 			setDropOpen(not state.dropOpen)
@@ -1936,57 +2002,59 @@ return function(ctx)
 				setDropOpen(false)
 			end
 			rebuildTpDropdown()
+			layoutTpQuickRows(inGame)
 			tpHdr.Text = inGame and "-- In-Game Teleports --" or "-- Lobby Teleports --"
 		end)
 	end
 
-	-- KEYBINDS TAB
+	-- KEYBINDS TAB (Two side-by-side option sections)
 	do
-		local _, bindList = makeSectionBox(bindsPage, "Keybinds", 10, 10, fullW, secH)
+		local _, bindList = makeSectionBox(bindsPage, "Keybinds", leftX, 10, colW, secH)
+		local _, bindRightList = makeSectionBox(bindsPage, "Fun & Skins Binds", rightX, 10, colW, secH)
 
 		local bindEntries = {
-			{ "main_setspeed", "Main: Set Speed", "any" },
-			{ "main_jumppower", "Main: JumpPower", "any" },
-			{ "main_no2022mat", "Main: Disable 2022 Materials", "any" },
-			{ "main_fov", "Main: FOV Changer", "any" },
-			{ "main_fullbright", "Main: Fullbright", "any" },
-			{ "main_autogte", "Main: Auto GTE", "ingame" },
-			{ "main_tpmachine", "Main: TP to Machine", "ingame" },
-			{ "main_tpflooritem", "Main: TP to Item", "ingame" },
-			{ "esp_machines", "ESP: Machine ESP", "ingame" },
-			{ "esp_twisteds", "ESP: Twisted ESP", "ingame" },
-			{ "esp_items", "ESP: Item ESP", "ingame" },
-			{ "fun_spin", "Fun: Spin", "any" },
-			{ "fun_trip", "Fun: Trip", "any" },
-			{ "fun_backflip", "Fun: Backflip", "any" },
-			{ "fun_killself", "Fun: Reset Character", "any" },
-			{ "fun_glistendialogue", "Fun: Send Glisten Dialogue", "ingame" },
-			{ "fun_veepopup", "Fun: Send Vee Popup", "ingame" },
-			{ "fun_namechanger", "Fun: Name Changer", "any" },
-			{ "fun_overrideslot", "Fun: Override Slot", "ingame" },
-			{ "fun_restoreslot", "Fun: Restore Slot", "ingame" },
-			{ "fun_voting", "Fun: Voting Screen", "ingame" },
-			{ "fun_finished", "Fun: Finished Machines", "ingame" },
-			{ "fun_needed", "Fun: Needed Machines", "ingame" },
-			{ "fun_fakeitem", "Fun: Spawn Fake Item", "ingame" },
-			{ "fun_clearfakeitems", "Fun: Clear Fake Items", "ingame" },
+			{ "main_setspeed", "Main: Set Speed", "any", bindList },
+			{ "main_jumppower", "Main: JumpPower", "any", bindList },
+			{ "main_no2022mat", "Main: Disable 2022 Materials", "any", bindList },
+			{ "main_fov", "Main: FOV Changer", "any", bindList },
+			{ "main_fullbright", "Main: Fullbright", "any", bindList },
+			{ "main_autogte", "Main: Auto GTE", "ingame", bindList },
+			{ "main_tpmachine", "Main: TP to Machine", "ingame", bindList },
+			{ "main_tpflooritem", "Main: TP to Item", "ingame", bindList },
+			{ "esp_machines", "ESP: Machine ESP", "ingame", bindList },
+			{ "esp_twisteds", "ESP: Twisted ESP", "ingame", bindList },
+			{ "esp_items", "ESP: Item ESP", "ingame", bindList },
+			{ "fun_spin", "Fun: Spin", "any", bindRightList },
+			{ "fun_trip", "Fun: Trip", "any", bindRightList },
+			{ "fun_backflip", "Fun: Backflip", "any", bindRightList },
+			{ "fun_killself", "Fun: Reset Character", "any", bindRightList },
+			{ "fun_glistendialogue", "Fun: Send Glisten Dialogue", "ingame", bindRightList },
+			{ "fun_veepopup", "Fun: Send Vee Popup", "ingame", bindRightList },
+			{ "fun_namechanger", "Fun: Name Changer", "any", bindRightList },
+			{ "fun_overrideslot", "Fun: Override Slot", "ingame", bindRightList },
+			{ "fun_restoreslot", "Fun: Restore Slot", "ingame", bindRightList },
+			{ "fun_voting", "Fun: Voting Screen", "ingame", bindRightList },
+			{ "fun_finished", "Fun: Finished Machines", "ingame", bindRightList },
+			{ "fun_needed", "Fun: Needed Machines", "ingame", bindRightList },
+			{ "fun_fakeitem", "Fun: Spawn Fake Item", "ingame", bindRightList },
+			{ "fun_clearfakeitems", "Fun: Clear Fake Items", "ingame", bindRightList },
 		}
 		for _, s in ipairs(state.allSkinEntries) do
-			table.insert(bindEntries, { s.id, "Skin: " .. s.name, "any" })
+			table.insert(bindEntries, { s.id, "Skin: " .. s.name, "any", bindRightList })
 		end
 
-		local bY = 4
-		local _, bHdrH = makeMiniHdr(bindList, "Option Keybinds", bY)
-		bY += bHdrH
+		makeMiniHdr(bindList, "Main & ESP Binds", 4)
+		makeMiniHdr(bindRightList, "Fun & Skin Binds", 4)
 		local bindRowsByMode = { any = {}, ingame = {}, lobby = {} }
 		for _, be in ipairs(bindEntries) do
+			local targetParent = be[4] or bindList
 			local row = Instance.new("Frame")
 			row.Size = UDim2.new(1, -12, 0, 28)
-			row.Position = UDim2.fromOffset(6, bY)
+			row.Position = UDim2.fromOffset(6, 28)
 			row.BackgroundColor3 = boxDark
 			row.BackgroundTransparency = 0.35
 			row.BorderSizePixel = 0
-			row.Parent = bindList
+			row.Parent = targetParent
 			addStroke(row)
 
 			local lbl = Instance.new("TextLabel")
@@ -2025,28 +2093,34 @@ return function(ctx)
 				state.listeningBtn = kb
 				kb.Text = "..."
 			end)
-			table.insert(bindRowsByMode[be[3] or "any"], row)
+			table.insert(bindRowsByMode[be[3] or "any"], { row = row, parent = targetParent })
 		end
 
 		local function layoutBindRows(inGame)
-			local curY = 28
-			for _, r in ipairs(bindRowsByMode.any) do
-				r.Visible = true
-				r.Position = UDim2.fromOffset(6, curY)
-				curY += 34
+			local curYByParent = {
+				[bindList] = 28,
+				[bindRightList] = 28,
+			}
+			for _, entry in ipairs(bindRowsByMode.any) do
+				entry.row.Visible = true
+				local y = curYByParent[entry.parent] or 28
+				entry.row.Position = UDim2.fromOffset(6, y)
+				curYByParent[entry.parent] = y + 34
 			end
-			for _, r in ipairs(bindRowsByMode.ingame) do
-				r.Visible = inGame
+			for _, entry in ipairs(bindRowsByMode.ingame) do
+				entry.row.Visible = inGame
 				if inGame then
-					r.Position = UDim2.fromOffset(6, curY)
-					curY += 34
+					local y = curYByParent[entry.parent] or 28
+					entry.row.Position = UDim2.fromOffset(6, y)
+					curYByParent[entry.parent] = y + 34
 				end
 			end
-			for _, r in ipairs(bindRowsByMode.lobby) do
-				r.Visible = not inGame
+			for _, entry in ipairs(bindRowsByMode.lobby) do
+				entry.row.Visible = not inGame
 				if not inGame then
-					r.Position = UDim2.fromOffset(6, curY)
-					curY += 34
+					local y = curYByParent[entry.parent] or 28
+					entry.row.Position = UDim2.fromOffset(6, y)
+					curYByParent[entry.parent] = y + 34
 				end
 			end
 		end
