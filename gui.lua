@@ -79,7 +79,7 @@ return function(ctx)
 		title.Size = UDim2.new(1, -76, 1, 0)
 		title.Position = UDim2.fromOffset(10, 0)
 		title.BackgroundTransparency = 1
-		title.Text = "Cyanogen.wtf"
+		title.Text = "Cyanogen Mod 1"
 		title.TextColor3 = textLight
 		title.Font = Enum.Font.Code
 		title.TextSize = 13
