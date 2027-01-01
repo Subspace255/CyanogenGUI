@@ -17,6 +17,10 @@ return function(ctx)
 	local tFast = ctx.theme.tFast
 	local origFov = ctx.origFov
 
+	local tSnappy = TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	local tPop = TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	local tTabSlide = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "CyanogenGui"
 	gui.ResetOnSpawn = false
@@ -38,6 +42,23 @@ return function(ctx)
 	win.Visible = false
 	win.ZIndex = 10
 	win.Parent = gui
+
+	local winScale = Instance.new("UIScale")
+	winScale.Scale = 1
+	winScale.Parent = win
+
+	-- Subtle background image at 0.9 transparency
+	local bgImg = Instance.new("ImageLabel")
+	bgImg.Name = "CyanBgImage"
+	bgImg.Size = UDim2.fromScale(1, 1)
+	bgImg.Position = UDim2.fromScale(0, 0)
+	bgImg.BackgroundTransparency = 1
+	bgImg.BorderSizePixel = 0
+	bgImg.Image = "rbxassetid://82972427376568"
+	bgImg.ImageTransparency = 0.9
+	bgImg.ScaleType = Enum.ScaleType.Crop
+	bgImg.ZIndex = 10
+	bgImg.Parent = win
 
 	local outerStroke = Instance.new("UIStroke")
 	outerStroke.Color = borderGray
@@ -67,6 +88,36 @@ return function(ctx)
 		title.Parent = top
 	end
 
+	local function bindPressBounce(btn, strokeObj)
+		local sc = Instance.new("UIScale")
+		sc.Scale = 1
+		sc.Parent = btn
+
+		btn.MouseEnter:Connect(function()
+			TweenService:Create(sc, tSnappy, { Scale = 1.02 }):Play()
+			if strokeObj then
+				TweenService:Create(strokeObj, tFast, { Color = cyan }):Play()
+			end
+		end)
+		btn.MouseLeave:Connect(function()
+			TweenService:Create(sc, tSnappy, { Scale = 1 }):Play()
+			if strokeObj then
+				TweenService:Create(strokeObj, tFast, { Color = borderGray }):Play()
+			end
+		end)
+		btn.MouseButton1Down:Connect(function()
+			TweenService:Create(sc, tSnappy, { Scale = 0.965 }):Play()
+		end)
+		btn.MouseButton1Up:Connect(function()
+			TweenService:Create(sc, tPop, { Scale = 1.015 }):Play()
+			task.delay(0.12, function()
+				if btn and btn.Parent then
+					TweenService:Create(sc, tSnappy, { Scale = 1 }):Play()
+				end
+			end)
+		end)
+	end
+
 	local function makeTopBtn(txt, xOff)
 		local b = Instance.new("TextButton")
 		b.Size = UDim2.fromOffset(20, 20)
@@ -88,11 +139,25 @@ return function(ctx)
 		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		st.Parent = b
 
+		local sc = Instance.new("UIScale")
+		sc.Scale = 1
+		sc.Parent = b
+
 		b.MouseEnter:Connect(function()
+			TweenService:Create(sc, tSnappy, { Scale = 1.08 }):Play()
 			TweenService:Create(b, tFast, { BackgroundColor3 = cyan, BackgroundTransparency = 0.15, TextColor3 = Color3.fromRGB(0, 0, 0) }):Play()
+			TweenService:Create(st, tFast, { Color = cyan }):Play()
 		end)
 		b.MouseLeave:Connect(function()
+			TweenService:Create(sc, tSnappy, { Scale = 1 }):Play()
 			TweenService:Create(b, tFast, { BackgroundColor3 = boxDark, BackgroundTransparency = 0.25, TextColor3 = textLight }):Play()
+			TweenService:Create(st, tFast, { Color = borderGray }):Play()
+		end)
+		b.MouseButton1Down:Connect(function()
+			TweenService:Create(sc, tSnappy, { Scale = 0.9 }):Play()
+		end)
+		b.MouseButton1Up:Connect(function()
+			TweenService:Create(sc, tPop, { Scale = 1.05 }):Play()
 		end)
 		return b
 	end
@@ -117,6 +182,16 @@ return function(ctx)
 	tabBar.BorderSizePixel = 0
 	tabBar.ZIndex = 12
 	tabBar.Parent = win
+
+	local activeTabBar = Instance.new("Frame")
+	activeTabBar.Name = "ActiveTabIndicator"
+	activeTabBar.Size = UDim2.fromOffset(56, 2)
+	activeTabBar.Position = UDim2.fromOffset(8, tabH - 2)
+	activeTabBar.BackgroundColor3 = cyan
+	activeTabBar.BackgroundTransparency = 0.05
+	activeTabBar.BorderSizePixel = 0
+	activeTabBar.ZIndex = 14
+	activeTabBar.Parent = tabBar
 
 	local tabLine = Instance.new("Frame")
 	tabLine.Size = UDim2.new(1, 0, 0, 1)
@@ -219,10 +294,12 @@ return function(ctx)
 		local st = addStroke(tb)
 
 		tb.Focused:Connect(function()
-			TweenService:Create(st, tFast, { Color = cyan }):Play()
+			TweenService:Create(st, tFast, { Color = cyan, Thickness = 1.5 }):Play()
+			TweenService:Create(tb, tFast, { BackgroundTransparency = 0.12 }):Play()
 		end)
 		tb.FocusLost:Connect(function()
-			TweenService:Create(st, tFast, { Color = borderGray }):Play()
+			TweenService:Create(st, tFast, { Color = borderGray, Thickness = 1 }):Play()
+			TweenService:Create(tb, tFast, { BackgroundTransparency = 0.25 }):Play()
 			if onChanged then
 				onChanged(tb.Text)
 			end
@@ -243,7 +320,7 @@ return function(ctx)
 		holder.BackgroundTransparency = 0.35
 		holder.BorderSizePixel = 0
 		holder.Parent = parent
-		addStroke(holder)
+		local st = addStroke(holder)
 
 		local topLbl = Instance.new("TextLabel")
 		topLbl.Size = UDim2.new(1, -10, 0, 16)
@@ -274,7 +351,7 @@ return function(ctx)
 		local function setFromX(xPos)
 			local r = math.clamp((xPos - track.AbsolutePosition.X) / math.max(1, track.AbsoluteSize.X), 0, 1)
 			local val = math.floor((minVal + (maxVal - minVal) * r) + 0.5)
-			fill.Size = UDim2.new(r, 0, 1, 0)
+			TweenService:Create(fill, tSnappy, { Size = UDim2.new(r, 0, 1, 0) }):Play()
 			topLbl.Text = labelPrefix .. ": " .. tostring(val)
 			if onChanged then
 				onChanged(val)
@@ -284,10 +361,12 @@ return function(ctx)
 		track.InputBegan:Connect(function(inp)
 			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 				sliding = true
+				TweenService:Create(st, tFast, { Color = cyan }):Play()
 				setFromX(inp.Position.X)
 				inp.Changed:Connect(function()
 					if inp.UserInputState == Enum.UserInputState.End then
 						sliding = false
+						TweenService:Create(st, tFast, { Color = borderGray }):Play()
 					end
 				end)
 			end
@@ -335,7 +414,8 @@ return function(ctx)
 			b.BorderSizePixel = 0
 			b.AutoButtonColor = false
 			b.Parent = holder
-			addStroke(b)
+			local bSt = addStroke(b)
+			bindPressBounce(b, bSt)
 			b.MouseButton1Click:Connect(function()
 				curVal = math.clamp(curVal + info[3], minVal, maxVal)
 				lbl.Text = labelPrefix .. ": " .. tostring(curVal)
@@ -360,6 +440,7 @@ return function(ctx)
 		b.AutoButtonColor = false
 		b.Parent = parent
 		local st = addStroke(b)
+		bindPressBounce(b, st)
 
 		local function refresh()
 			local active = getState() == true
@@ -376,14 +457,6 @@ return function(ctx)
 		end
 		refresh()
 
-		b.MouseEnter:Connect(function()
-			if not getState() then
-				TweenService:Create(st, tFast, { Color = cyan }):Play()
-			end
-		end)
-		b.MouseLeave:Connect(function()
-			TweenService:Create(st, tFast, { Color = borderGray }):Play()
-		end)
 		b.MouseButton1Click:Connect(function()
 			onClick()
 			refresh()
@@ -405,13 +478,7 @@ return function(ctx)
 		b.AutoButtonColor = false
 		b.Parent = parent
 		local st = addStroke(b)
-
-		b.MouseEnter:Connect(function()
-			TweenService:Create(st, tFast, { Color = cyan }):Play()
-		end)
-		b.MouseLeave:Connect(function()
-			TweenService:Create(st, tFast, { Color = borderGray }):Play()
-		end)
+		bindPressBounce(b, st)
 		b.MouseButton1Click:Connect(onClick)
 		return b, 34
 	end
@@ -578,7 +645,8 @@ return function(ctx)
 		fiDropBtn.BorderSizePixel = 0
 		fiDropBtn.AutoButtonColor = false
 		fiDropBtn.Parent = mainList
-		addStroke(fiDropBtn)
+		local fiDropStroke = addStroke(fiDropBtn)
+		bindPressBounce(fiDropBtn, fiDropStroke)
 		addMainRow(fiDropBtn, 34, "ingame")
 
 		local fiDropList = Instance.new("ScrollingFrame")
@@ -609,12 +677,7 @@ return function(ctx)
 		fiTpBtn.AutoButtonColor = false
 		fiTpBtn.Parent = mainList
 		local fiTpStroke = addStroke(fiTpBtn)
-		fiTpBtn.MouseEnter:Connect(function()
-			TweenService:Create(fiTpStroke, tFast, { Color = cyan }):Play()
-		end)
-		fiTpBtn.MouseLeave:Connect(function()
-			TweenService:Create(fiTpStroke, tFast, { Color = borderGray }):Play()
-		end)
+		bindPressBounce(fiTpBtn, fiTpStroke)
 		addMainRow(fiTpBtn, 34, "ingame")
 
 		local bMachEsp, bMachEspH = makeToggleBtn(mainList, "Machine ESP", 0, "mach_esp", function()
@@ -863,7 +926,8 @@ return function(ctx)
 		slotDropBtn.BorderSizePixel = 0
 		slotDropBtn.AutoButtonColor = false
 		slotDropBtn.Parent = funList
-		addStroke(slotDropBtn)
+		local slotDropStroke = addStroke(slotDropBtn)
+		bindPressBounce(slotDropBtn, slotDropStroke)
 		addFunRow(slotDropBtn, 34, "ingame")
 
 		local slotDropList = Instance.new("ScrollingFrame")
@@ -893,7 +957,8 @@ return function(ctx)
 		slotItemDropBtn.BorderSizePixel = 0
 		slotItemDropBtn.AutoButtonColor = false
 		slotItemDropBtn.Parent = funList
-		addStroke(slotItemDropBtn)
+		local slotItemStroke = addStroke(slotItemDropBtn)
+		bindPressBounce(slotItemDropBtn, slotItemStroke)
 		addFunRow(slotItemDropBtn, 34, "ingame")
 
 		local slotItemDropList = Instance.new("ScrollingFrame")
@@ -923,6 +988,7 @@ return function(ctx)
 		applySlotBtn.BorderSizePixel = 0
 		applySlotBtn.AutoButtonColor = false
 		applySlotBtn.Parent = funList
+		bindPressBounce(applySlotBtn, nil)
 		addFunRow(applySlotBtn, 34, "ingame")
 
 		local restoreSlotBtn = Instance.new("TextButton")
@@ -937,7 +1003,8 @@ return function(ctx)
 		restoreSlotBtn.BorderSizePixel = 0
 		restoreSlotBtn.AutoButtonColor = false
 		restoreSlotBtn.Parent = funList
-		addStroke(restoreSlotBtn)
+		local restoreSlotStroke = addStroke(restoreSlotBtn)
+		bindPressBounce(restoreSlotBtn, restoreSlotStroke)
 		addFunRow(restoreSlotBtn, 34, "ingame")
 
 		local hInfo, hInfoH = makeMiniHdr(funList, "Info & Machines", 0)
@@ -998,7 +1065,8 @@ return function(ctx)
 		itemDropBtn.BorderSizePixel = 0
 		itemDropBtn.AutoButtonColor = false
 		itemDropBtn.Parent = funList
-		addStroke(itemDropBtn)
+		local itemDropStroke = addStroke(itemDropBtn)
+		bindPressBounce(itemDropBtn, itemDropStroke)
 		addFunRow(itemDropBtn, 34, "ingame")
 
 		local itemDropList = Instance.new("ScrollingFrame")
@@ -1028,6 +1096,7 @@ return function(ctx)
 		spawnItemBtn.BorderSizePixel = 0
 		spawnItemBtn.AutoButtonColor = false
 		spawnItemBtn.Parent = funList
+		bindPressBounce(spawnItemBtn, nil)
 		addFunRow(spawnItemBtn, 34, "ingame")
 
 		local clearItemsBtn = Instance.new("TextButton")
@@ -1042,7 +1111,8 @@ return function(ctx)
 		clearItemsBtn.BorderSizePixel = 0
 		clearItemsBtn.AutoButtonColor = false
 		clearItemsBtn.Parent = funList
-		addStroke(clearItemsBtn)
+		local clearItemsStroke = addStroke(clearItemsBtn)
+		bindPressBounce(clearItemsBtn, clearItemsStroke)
 		addFunRow(clearItemsBtn, 34, "ingame")
 
 		local function layoutFunRows(inGame)
@@ -1373,7 +1443,8 @@ return function(ctx)
 		fsDropBtn.BorderSizePixel = 0
 		fsDropBtn.AutoButtonColor = false
 		fsDropBtn.Parent = skinList
-		addStroke(fsDropBtn)
+		local fsDropStroke = addStroke(fsDropBtn)
+		bindPressBounce(fsDropBtn, fsDropStroke)
 		addSkinRow(fsDropBtn, 34)
 
 		local fsDropList = Instance.new("ScrollingFrame")
@@ -1404,6 +1475,7 @@ return function(ctx)
 		fsToggleBtn.AutoButtonColor = false
 		fsToggleBtn.Parent = skinList
 		local fsToggleStroke = addStroke(fsToggleBtn)
+		bindPressBounce(fsToggleBtn, fsToggleStroke)
 		addSkinRow(fsToggleBtn, 34)
 
 		local hTwisted, hTwistedH = makeMiniHdr(skinList, "Twisted Animations", 0)
@@ -1421,7 +1493,8 @@ return function(ctx)
 		twDropBtn.BorderSizePixel = 0
 		twDropBtn.AutoButtonColor = false
 		twDropBtn.Parent = skinList
-		addStroke(twDropBtn)
+		local twDropStroke = addStroke(twDropBtn)
+		bindPressBounce(twDropBtn, twDropStroke)
 		addSkinRow(twDropBtn, 34)
 
 		local twDropList = Instance.new("ScrollingFrame")
@@ -1452,6 +1525,7 @@ return function(ctx)
 		twToggleBtn.AutoButtonColor = false
 		twToggleBtn.Parent = skinList
 		local twToggleStroke = addStroke(twToggleBtn)
+		bindPressBounce(twToggleBtn, twToggleStroke)
 		addSkinRow(twToggleBtn, 34)
 
 		local hHead, hHeadH = makeMiniHdr(skinList, "Head Texture Swapper", 0)
@@ -1649,15 +1723,6 @@ return function(ctx)
 			setFakeSkinDropOpen(not state.fakeSkinDropOpen)
 		end)
 
-		fsToggleBtn.MouseEnter:Connect(function()
-			local isActive = state.pickedFakeSkin ~= nil and state.currSkin == state.pickedFakeSkin.name
-			if not isActive then
-				TweenService:Create(fsToggleStroke, tFast, { Color = cyan }):Play()
-			end
-		end)
-		fsToggleBtn.MouseLeave:Connect(function()
-			TweenService:Create(fsToggleStroke, tFast, { Color = borderGray }):Play()
-		end)
 		fsToggleBtn.MouseButton1Click:Connect(function()
 			if not state.pickedFakeSkin then
 				rebuildFakeSkinDropdown()
@@ -1709,15 +1774,6 @@ return function(ctx)
 			setTwistedDropOpen(not state.twistedDropOpen)
 		end)
 
-		twToggleBtn.MouseEnter:Connect(function()
-			local isActive = state.pickedTwistedPack ~= nil and state.currSkin == state.pickedTwistedPack.name
-			if not isActive then
-				TweenService:Create(twToggleStroke, tFast, { Color = cyan }):Play()
-			end
-		end)
-		twToggleBtn.MouseLeave:Connect(function()
-			TweenService:Create(twToggleStroke, tFast, { Color = borderGray }):Play()
-		end)
 		twToggleBtn.MouseButton1Click:Connect(function()
 			if state.pickedTwistedPack then
 				fns.toggleSkin(state.pickedTwistedPack)
@@ -1752,7 +1808,8 @@ return function(ctx)
 		dropBtn.BorderSizePixel = 0
 		dropBtn.AutoButtonColor = false
 		dropBtn.Parent = tpList
-		addStroke(dropBtn)
+		local dropStroke = addStroke(dropBtn)
+		bindPressBounce(dropBtn, dropStroke)
 
 		local dropList = Instance.new("ScrollingFrame")
 		dropList.Size = UDim2.new(1, -12, 0, 0)
@@ -1781,6 +1838,7 @@ return function(ctx)
 		tpBtn.BorderSizePixel = 0
 		tpBtn.AutoButtonColor = false
 		tpBtn.Parent = tpList
+		bindPressBounce(tpBtn, nil)
 
 		setDropOpen = function(v)
 			state.dropOpen = v
@@ -1935,7 +1993,8 @@ return function(ctx)
 			kb.BorderSizePixel = 0
 			kb.AutoButtonColor = false
 			kb.Parent = row
-			addStroke(kb)
+			local kbSt = addStroke(kb)
+			bindPressBounce(kb, kbSt)
 
 			state.bindBtns[be[1]] = kb
 			kb.MouseButton1Click:Connect(function()
@@ -1994,7 +2053,7 @@ return function(ctx)
 
 	fns.syncContextVisibility(true)
 
-	-- Tab bar
+	-- Tab bar with smooth sliding indicator & lively page entrance
 	do
 		local tabDefs = {
 			{ "Main", 8, 56, mainPage },
@@ -2003,6 +2062,11 @@ return function(ctx)
 			{ "Teleports", 188, 78, tpPage },
 			{ "Keybinds", 270, 76, bindsPage },
 		}
+		local function animatePageIn(page)
+			page.Position = UDim2.fromOffset(14, bodyTop)
+			TweenService:Create(page, tTabSlide, { Position = UDim2.fromOffset(0, bodyTop) }):Play()
+		end
+
 		local function switchTab(tabName)
 			fns.syncContextVisibility(false)
 			if tabName ~= "Teleports" and state.dropOpen and setDropOpen then
@@ -2045,9 +2109,14 @@ return function(ctx)
 				rebuildTpDropdown()
 			end
 			for _, td in ipairs(tabDefs) do
-				td[4].Visible = td[1] == tabName
+				local isTarget = td[1] == tabName
+				td[4].Visible = isTarget
+				if isTarget then
+					animatePageIn(td[4])
+				end
 			end
 		end
+
 		for _, td in ipairs(tabDefs) do
 			local t = Instance.new("TextButton")
 			t.Size = UDim2.fromOffset(td[3], tabH)
@@ -2062,13 +2131,33 @@ return function(ctx)
 			t.TextColor3 = td[1] == "Main" and cyan or textLight
 			t.ZIndex = 13
 			t.Parent = tabBar
+
+			t.MouseEnter:Connect(function()
+				if t.TextColor3 ~= cyan then
+					TweenService:Create(t, tFast, { BackgroundTransparency = 0.28, TextColor3 = cyan }):Play()
+				end
+			end)
+			t.MouseLeave:Connect(function()
+				local isSelected = activeTabBar.Position.X.Offset == td[2]
+				TweenService:Create(t, tFast, {
+					BackgroundTransparency = isSelected and 0.15 or 0.5,
+					TextColor3 = isSelected and cyan or textLight,
+				}):Play()
+			end)
+
 			t.MouseButton1Click:Connect(function()
+				TweenService:Create(activeTabBar, tTabSlide, {
+					Position = UDim2.fromOffset(td[2], tabH - 2),
+					Size = UDim2.fromOffset(td[3], 2),
+				}):Play()
 				for _, child in ipairs(tabBar:GetChildren()) do
 					if child:IsA("TextButton") then
 						local isSel = child.Text == td[1]
-						child.BackgroundColor3 = isSel and boxDark or Color3.fromRGB(18, 20, 25)
-						child.BackgroundTransparency = isSel and 0.15 or 0.5
-						child.TextColor3 = isSel and cyan or textLight
+						TweenService:Create(child, tFast, {
+							BackgroundColor3 = isSel and boxDark or Color3.fromRGB(18, 20, 25),
+							BackgroundTransparency = isSel and 0.15 or 0.5,
+							TextColor3 = isSel and cyan or textLight,
+						}):Play()
 					end
 				end
 				switchTab(td[1])
@@ -2086,9 +2175,11 @@ return function(ctx)
 				dragging = true
 				dragOrigin = inp.Position
 				winOrigin = win.Position
+				TweenService:Create(outerStroke, tFast, { Color = cyan }):Play()
 				inp.Changed:Connect(function()
 					if inp.UserInputState == Enum.UserInputState.End then
 						dragging = false
+						TweenService:Create(outerStroke, tFast, { Color = borderGray }):Play()
 					end
 				end)
 			end
@@ -2170,10 +2261,14 @@ return function(ctx)
 		if open then
 			fns.syncContextVisibility(false)
 			win.Visible = true
-			win.Size = UDim2.fromOffset(w, 0)
+			win.Size = UDim2.fromOffset(w, math.floor(fullH * 0.65))
 			win.BackgroundTransparency = 1
+			winScale.Scale = 0.94
+			bgImg.ImageTransparency = 1
 			outerStroke.Transparency = 1
 			TweenService:Create(win, tPanel, { Size = UDim2.fromOffset(w, mini and collapsedH or fullH), BackgroundTransparency = 0.14 }):Play()
+			TweenService:Create(winScale, tPop, { Scale = 1 }):Play()
+			TweenService:Create(bgImg, tPanel, { ImageTransparency = 0.9 }):Play()
 			TweenService:Create(outerStroke, tPanel, { Transparency = 0 }):Play()
 		else
 			if state.dropOpen and setDropOpen then setDropOpen(false) end
@@ -2184,11 +2279,14 @@ return function(ctx)
 			if state.twistedDropOpen and setTwistedDropOpen then setTwistedDropOpen(false) end
 			if state.fakeSkinDropOpen and setFakeSkinDropOpen then setFakeSkinDropOpen(false) end
 			local tw = TweenService:Create(win, tPanel, { Size = UDim2.fromOffset(w, 0), BackgroundTransparency = 1 })
+			TweenService:Create(winScale, tSnappy, { Scale = 0.95 }):Play()
+			TweenService:Create(bgImg, tFast, { ImageTransparency = 1 }):Play()
 			TweenService:Create(outerStroke, tPanel, { Transparency = 1 }):Play()
 			tw:Play()
 			tw.Completed:Connect(function()
 				if not open and not state.destroyed then
 					win.Visible = false
+					winScale.Scale = 1
 				end
 			end)
 		end
