@@ -363,14 +363,8 @@ return function(ctx)
 		applyGradientPresetToTitle(titleObj, chosen.gradient)
 
 		local imgObj = titleObj:FindFirstChild("ImageLabel")
-		if imgObj and (imgObj:IsA("ImageLabel") or imgObj:IsA("ImageButton")) then
-			if chosen.image then
-				imgObj.Image = chosen.image
-				imgObj.ImageTransparency = 0
-				imgObj.Visible = true
-			else
-				imgObj.Visible = false
-			end
+		if imgObj and (imgObj:IsA("ImageLabel") or imgObj:IsA("ImageButton")) and chosen.image then
+			imgObj.Image = chosen.image
 		end
 	end
 
@@ -610,7 +604,7 @@ return function(ctx)
 				if type(texId) == "string" and texId ~= "" then
 					d.TextureID = texId
 				end
-			elseif (d:IsA("Decal") or d:IsA("Texture")) and (d.Name == "NormalTexture" or d.Name == "BlinkTexture" or d.Name == "HurtTexture") then
+			elseif (d:IsA("Decal") or d:IsA("Texture")) and (d.Name == "NormalTexture" or d:IsA("Texture")) and (d.Name == "NormalTexture" or d.Name == "BlinkTexture" or d.Name == "HurtTexture") then
 				local texId = data[d.Name] or (isOn and fallbackTex) or (not isOn and state.origs["tx_" .. d:GetDebugId()])
 				if type(texId) == "string" and texId ~= "" then
 					d.Texture = texId
