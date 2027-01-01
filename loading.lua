@@ -3,6 +3,7 @@
 
 return function(ctx)
 	local RunService = ctx.services.RunService
+	local SoundService = ctx.services.SoundService
 	local TweenService = ctx.services.TweenService
 	local state = ctx.state
 	local cyan = ctx.theme.cyan
@@ -14,6 +15,22 @@ return function(ctx)
 		return
 	end
 
+	local chime = Instance.new("Sound")
+	chime.Name = "GalaxyS6BootChime"
+	chime.SoundId = "rbxassetid://72807016719084"
+	chime.Volume = 0.65
+	chime.RollOffMode = Enum.RollOffMode.Linear
+	chime.Parent = SoundService or gui
+
+	local function cleanupChime()
+		if chime and chime.Parent then
+			pcall(function()
+				chime:Stop()
+			end)
+			chime:Destroy()
+		end
+	end
+
 	local loader = Instance.new("Frame")
 	loader.Size = UDim2.fromScale(1, 1)
 	loader.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
@@ -21,6 +38,20 @@ return function(ctx)
 	loader.BorderSizePixel = 0
 	loader.ZIndex = 200
 	loader.Parent = gui
+
+	local glowRing = Instance.new("Frame")
+	glowRing.AnchorPoint = Vector2.new(0.5, 0.5)
+	glowRing.Size = UDim2.fromOffset(236, 236)
+	glowRing.Position = UDim2.new(0.5, 0, 0.5, -24)
+	glowRing.BackgroundColor3 = cyan
+	glowRing.BackgroundTransparency = 0.94
+	glowRing.BorderSizePixel = 0
+	glowRing.ZIndex = 200
+	glowRing.Parent = loader
+
+	local glowCorner = Instance.new("UICorner")
+	glowCorner.CornerRadius = UDim.new(1, 0)
+	glowCorner.Parent = glowRing
 
 	local ringSize = 220
 	local ringHolder = Instance.new("Frame")
@@ -85,41 +116,72 @@ return function(ctx)
 
 	task.spawn(function()
 		TweenService:Create(loader, tOut, { BackgroundTransparency = 0.25 }):Play()
+		pcall(function()
+			chime:Play()
+		end)
+		TweenService:Create(glowRing, TweenInfo.new(0.75, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+			Size = UDim2.fromOffset(268, 268),
+			BackgroundTransparency = 0.98,
+		}):Play()
+
 		task.wait(0.15)
+		if state.destroyed then
+			cleanupChime()
+			return
+		end
 		loadIcon.ImageTransparency = 0
 		loadScale.Scale = 0.2
 		TweenService:Create(loadScale, tBack, { Scale = 1 }):Play()
+
 		task.wait(0.22)
+		if state.destroyed then
+			cleanupChime()
+			return
+		end
 		loadTxt.Position = UDim2.fromOffset(0, txtH)
 		loadTxt.TextTransparency = 0
 		TweenService:Create(loadTxt, tOut, { Position = UDim2.fromOffset(0, 0) }):Play()
+
 		task.wait(0.18)
+		if state.destroyed then
+			cleanupChime()
+			return
+		end
 		TweenService:Create(loadCircle, tOut, { ImageTransparency = 0 }):Play()
 
 		local spinConn = RunService.RenderStepped:Connect(function(dt)
-			if not state.destroyed then
-				loadCircle.Rotation = (loadCircle.Rotation + (dt * 240)) % 360
+			if state.destroyed then
+				return
 			end
+			loadCircle.Rotation = (loadCircle.Rotation + (dt * 240)) % 360
 		end)
 		state.spinConn = spinConn
 
 		task.wait(1.3)
 		if state.destroyed then
+			if spinConn then
+				spinConn:Disconnect()
+			end
+			cleanupChime()
 			return
 		end
+
 		TweenService:Create(loader, tOut, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(glowRing, tOut, { BackgroundTransparency = 1 }):Play()
 		TweenService:Create(loadIcon, tOut, { ImageTransparency = 1 }):Play()
 		TweenService:Create(loadScale, tOut, { Scale = 0.8 }):Play()
 		TweenService:Create(loadTxt, tOut, { Position = UDim2.fromOffset(0, txtH), TextTransparency = 1 }):Play()
 		local circleFade = TweenService:Create(loadCircle, tOut, { ImageTransparency = 1 })
 		circleFade:Play()
 		circleFade.Completed:Wait()
+
 		if spinConn then
 			spinConn:Disconnect()
 		end
 		if loader and loader.Parent then
 			loader:Destroy()
 		end
+		task.delay(2.5, cleanupChime)
 		if state.setOpen then
 			state.setOpen(true)
 		end
