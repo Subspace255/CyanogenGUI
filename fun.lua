@@ -1,0 +1,474 @@
+-- modules/fun.lua
+-- Character fun actions, NameTag changer, inventory slot overrider, info counters, and fake items
+
+return function(ctx)
+	local ReplicatedStorage = ctx.services.ReplicatedStorage
+	local RunService = ctx.services.RunService
+	local lp = ctx.lp
+	local state = ctx.state
+	local fns = ctx.fns
+
+	function fns.getNameTagFrame(char)
+		local targetChar = char or lp.Character
+		local root = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+		local nameTag = root and root:FindFirstChild("NameTag")
+		return nameTag and nameTag:FindFirstChild("Frame") or nil
+	end
+
+	local function captureNameTagOriginal(lbl)
+		if not lbl or not (lbl:IsA("TextLabel") or lbl:IsA("TextBox")) then
+			return
+		end
+		if state.origNameTagTexts[lbl] == nil then
+			state.origNameTagTexts[lbl] = lbl.Text
+		end
+	end
+
+	local function setNameTagLabelText(frame, childName, newText)
+		if not frame then
+			return false
+		end
+		local lbl = frame:FindFirstChild(childName, true)
+		if lbl and (lbl:IsA("TextLabel") or lbl:IsA("TextBox")) then
+			captureNameTagOriginal(lbl)
+			pcall(function()
+				lbl.Text = newText
+			end)
+			return true
+		end
+		return false
+	end
+
+	function fns.restoreNameTagLabel(frame, childName)
+		if not frame then
+			return
+		end
+		local lbl = frame:FindFirstChild(childName, true)
+		if lbl and state.origNameTagTexts[lbl] ~= nil then
+			pcall(function()
+				lbl.Text = state.origNameTagTexts[lbl]
+			end)
+			state.origNameTagTexts[lbl] = nil
+		end
+	end
+
+	function fns.applyNameTagOverrides(char)
+		local frame = fns.getNameTagFrame(char)
+		if not frame then
+			return
+		end
+		if state.nameOverrideActive then
+			if state.customNameText ~= "" then
+				setNameTagLabelText(frame, "DisplayName", state.customNameText)
+			end
+			if state.customUsernameText ~= "" then
+				local formattedUser = string.sub(state.customUsernameText, 1, 1) == "@" and state.customUsernameText or ("@" .. state.customUsernameText)
+				setNameTagLabelText(frame, "UserName", formattedUser)
+			end
+		end
+	end
+
+	function fns.restoreNameTagOverrides(char)
+		local frame = fns.getNameTagFrame(char)
+		if frame then
+			fns.restoreNameTagLabel(frame, "DisplayName")
+			fns.restoreNameTagLabel(frame, "UserName")
+		end
+		for lbl, oldTxt in pairs(state.origNameTagTexts) do
+			if lbl and lbl.Parent and (lbl:IsA("TextLabel") or lbl:IsA("TextBox")) then
+				pcall(function()
+					lbl.Text = oldTxt
+				end)
+			end
+		end
+		table.clear(state.origNameTagTexts)
+	end
+
+	local function getCharInventoryFolder()
+		local char = lp.Character
+		return char and char:FindFirstChild("Inventory") or nil
+	end
+
+	local function getSlotValueObj(slotName)
+		local invFolder = getCharInventoryFolder()
+		if not invFolder then
+			return nil
+		end
+		local slotObj = invFolder:FindFirstChild(slotName or state.pickedSlotName)
+		if slotObj and slotObj:IsA("ValueBase") then
+			return slotObj
+		end
+		return nil
+	end
+
+	function fns.getSlotItemNameOptions()
+		local names = {}
+		local seen = {}
+		local itemsRoot = ReplicatedStorage:FindFirstChild("Items")
+		if itemsRoot then
+			for _, d in ipairs(itemsRoot:GetDescendants()) do
+				if (d:IsA("BasePart") or d:IsA("Model") or d:IsA("ModuleScript")) and string.lower(d.Name) ~= "module" then
+					local clean = d.Name
+					if not seen[string.lower(clean)] then
+						seen[string.lower(clean)] = true
+						table.insert(names, clean)
+					end
+				end
+			end
+		end
+		table.sort(names, function(a, b)
+			return string.lower(a) < string.lower(b)
+		end)
+		return names
+	end
+
+	function fns.applySlotOverride(slotName, itemName)
+		if not fns.isInGame() then
+			return false
+		end
+		local targetSlot = slotName or state.pickedSlotName
+		local valObj = getSlotValueObj(targetSlot)
+		if not valObj or not itemName or itemName == "" then
+			return false
+		end
+		if state.slotOrigValues[targetSlot] == nil then
+			state.slotOrigValues[targetSlot] = valObj.Value
+		end
+		pcall(function()
+			valObj.Value = itemName
+		end)
+		return true
+	end
+
+	function fns.restoreSlotOverride(slotName)
+		local targetSlot = slotName or state.pickedSlotName
+		local savedVal = state.slotOrigValues[targetSlot]
+		if savedVal == nil then
+			return false
+		end
+		local valObj = getSlotValueObj(targetSlot)
+		if valObj then
+			pcall(function()
+				valObj.Value = savedVal
+			end)
+		end
+		state.slotOrigValues[targetSlot] = nil
+		return true
+	end
+
+	function fns.restoreAllSlotOverrides()
+		for slotName in pairs(state.slotOrigValues) do
+			fns.restoreSlotOverride(slotName)
+		end
+	end
+
+	function fns.applySpinState(char, active, speed)
+		if not char then
+			return
+		end
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if not root then
+			return
+		end
+		local old = root:FindFirstChild("CyanSpin")
+		if old then
+			old:Destroy()
+		end
+		if active then
+			local av = Instance.new("AngularVelocity")
+			av.Name = "CyanSpin"
+			av.Attachment0 = root:FindFirstChildOfClass("Attachment") or Instance.new("Attachment", root)
+			av.AngularVelocity = Vector3.new(0, speed or state.spinSpeedVal, 0)
+			av.MaxTorque = math.huge
+			av.Parent = root
+		end
+	end
+
+	function fns.doTrip(char)
+		if not char then
+			return
+		end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if hum then
+			hum.Sit = false
+			hum:ChangeState(Enum.HumanoidStateType.FallingDown)
+		end
+		if root then
+			root.AssemblyLinearVelocity = (root.CFrame.LookVector * 14) + Vector3.new(0, -10, 0)
+			root.AssemblyAngularVelocity = Vector3.new(8, 4, -8)
+		end
+	end
+
+	function fns.doBackflip(char)
+		if not char or state.backflipBusy then
+			return
+		end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if not root then
+			return
+		end
+		state.backflipBusy = true
+		if hum then
+			hum.Sit = false
+			hum:ChangeState(Enum.HumanoidStateType.Jumping)
+		end
+		local startCf = root.CFrame
+		root.AssemblyLinearVelocity = (-startCf.LookVector * 18) + Vector3.new(0, 42, 0)
+
+		task.spawn(function()
+			local elapsed = 0
+			local flipTime = 0.42
+			while elapsed < flipTime and root and root.Parent do
+				elapsed += RunService.RenderStepped:Wait()
+				local alpha = math.clamp(elapsed / flipTime, 0, 1)
+				local flatLook = Vector3.new(startCf.LookVector.X, 0, startCf.LookVector.Z)
+				flatLook = flatLook.Magnitude < 1e-4 and Vector3.new(0, 0, -1) or flatLook.Unit
+				root.CFrame = CFrame.new(root.Position) * CFrame.lookAt(Vector3.zero, flatLook) * CFrame.Angles(math.rad(360) * alpha, 0, 0)
+			end
+			if root and root.Parent then
+				local flatLook = Vector3.new(startCf.LookVector.X, 0, startCf.LookVector.Z)
+				if flatLook.Magnitude >= 1e-4 then
+					root.CFrame = CFrame.lookAt(root.Position, root.Position + flatLook.Unit)
+				end
+			end
+			state.backflipBusy = false
+		end)
+	end
+
+	function fns.doKillSelf(char)
+		if not char then
+			return
+		end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.Health = 0
+		end
+		char:BreakJoints()
+	end
+
+	function fns.setVotingState(active)
+		if active then
+			if state.origVoting == nil then
+				state.origVoting = fns.readInfoValue("Voting")
+			end
+			fns.writeInfoValue("Voting", true)
+		else
+			fns.writeInfoValue("Voting", state.origVoting ~= nil and state.origVoting or false)
+			state.origVoting = nil
+		end
+	end
+
+	function fns.setNumberInfoState(name, active, targetVal, savedRefName)
+		local rounded = math.floor((tonumber(targetVal) or 0) + 0.5)
+		if active then
+			if savedRefName == "finished" and state.origFinishedMachines == nil then
+				state.origFinishedMachines = fns.readInfoValue(name)
+			elseif savedRefName == "needed" and state.origNeededMachines == nil then
+				state.origNeededMachines = fns.readInfoValue(name)
+			end
+			fns.writeInfoValue(name, rounded)
+		else
+			if savedRefName == "finished" and state.origFinishedMachines ~= nil then
+				fns.writeInfoValue(name, state.origFinishedMachines)
+				state.origFinishedMachines = nil
+			elseif savedRefName == "needed" and state.origNeededMachines ~= nil then
+				fns.writeInfoValue(name, state.origNeededMachines)
+				state.origNeededMachines = nil
+			end
+		end
+	end
+
+	function fns.clearFakeItems()
+		for _, inst in ipairs(state.spawnedFakeItems) do
+			if inst and inst.Parent then
+				inst:Destroy()
+			end
+		end
+		table.clear(state.spawnedFakeItems)
+	end
+
+	function fns.getItemTemplates()
+		local out = {}
+		local itemsRoot = ReplicatedStorage:FindFirstChild("Items")
+		if not itemsRoot then
+			return out
+		end
+		for _, child in ipairs(itemsRoot:GetChildren()) do
+			if (child:IsA("BasePart") or child:IsA("Model")) and string.lower(child.Name) ~= "module" then
+				if child:IsA("BasePart") or child:FindFirstChildWhichIsA("BasePart", true) then
+					table.insert(out, { name = child.Name, source = child })
+				end
+			elseif child:IsA("Folder") then
+				for _, sub in ipairs(child:GetChildren()) do
+					if (sub:IsA("BasePart") or sub:IsA("Model")) and string.lower(sub.Name) ~= "module" then
+						table.insert(out, { name = sub.Name, source = sub })
+					end
+				end
+			end
+		end
+		table.sort(out, function(a, b)
+			return string.lower(a.name) < string.lower(b.name)
+		end)
+		return out
+	end
+
+	local function weldModelParts(container, anchorPart)
+		if not container or not anchorPart then
+			return
+		end
+		for _, d in ipairs(container:GetDescendants()) do
+			if d:IsA("BasePart") and d ~= anchorPart then
+				local w = Instance.new("WeldConstraint")
+				w.Name = "CyanWeld"
+				w.Part0 = anchorPart
+				w.Part1 = d
+				w.Parent = anchorPart
+			end
+		end
+	end
+
+	local function findMainItemPart(container)
+		if not container then
+			return nil
+		end
+		if container:IsA("BasePart") then
+			return container
+		end
+		if container:IsA("Model") and container.PrimaryPart then
+			return container.PrimaryPart
+		end
+		for _, d in ipairs(container:GetDescendants()) do
+			if d:IsA("BasePart") and string.lower(d.Name) ~= "prompt" then
+				return d
+			end
+		end
+		return container:FindFirstChildWhichIsA("BasePart", true)
+	end
+
+	function fns.spawnFakeItem(itemOpt)
+		local root = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
+		if not root then
+			return
+		end
+		local opt = itemOpt or state.pickedFakeItem
+		if not opt or not opt.source then
+			return
+		end
+		local ok, clone = pcall(function()
+			return opt.source:Clone()
+		end)
+		if not ok or not clone then
+			return
+		end
+		clone.Name = "CyanFakeItem_" .. opt.name
+		local spawnCf = root.CFrame * CFrame.new(0, 1.5, -4)
+		local mainPart = findMainItemPart(clone)
+		for _, d in ipairs(clone:GetDescendants()) do
+			if d:IsA("BaseScript") then
+				d:Destroy()
+			elseif d:IsA("BasePart") then
+				d.Anchored = false
+				d.CanCollide = true
+			end
+		end
+		if clone:IsA("BasePart") then
+			clone.CanCollide = true
+			clone.Anchored = false
+			clone.CFrame = spawnCf
+			clone.Parent = workspace
+		elseif clone:IsA("Model") then
+			if mainPart then
+				mainPart.CanCollide = true
+				if not clone.PrimaryPart then
+					clone.PrimaryPart = mainPart
+				end
+			end
+			clone.Parent = workspace
+			clone:PivotTo(spawnCf)
+			weldModelParts(clone, mainPart)
+		else
+			clone.Parent = workspace
+			weldModelParts(clone, mainPart)
+		end
+		table.insert(state.spawnedFakeItems, clone)
+	end
+
+	ctx.actionMap["fun_spin"] = function()
+		state.spinEnabled = not state.spinEnabled
+		fns.applySpinState(lp.Character, state.spinEnabled, state.spinSpeedVal)
+		if state.refreshes.spin then
+			state.refreshes.spin()
+		end
+	end
+	ctx.actionMap["fun_trip"] = function()
+		fns.doTrip(lp.Character)
+	end
+	ctx.actionMap["fun_backflip"] = function()
+		fns.doBackflip(lp.Character)
+	end
+	ctx.actionMap["fun_killself"] = function()
+		fns.doKillSelf(lp.Character)
+	end
+	ctx.actionMap["fun_namechanger"] = function()
+		state.nameOverrideActive = not state.nameOverrideActive
+		if state.nameOverrideActive then
+			fns.applyNameTagOverrides(lp.Character)
+		else
+			local frame = fns.getNameTagFrame(lp.Character)
+			if frame then
+				fns.restoreNameTagLabel(frame, "DisplayName")
+				fns.restoreNameTagLabel(frame, "UserName")
+			end
+		end
+		if state.refreshes.name_changer then
+			state.refreshes.name_changer()
+		end
+	end
+	ctx.actionMap["fun_overrideslot"] = function()
+		if not fns.isInGame() then
+			return
+		end
+		if not state.pickedSlotItem and state.uiHooks.refreshSlotItemDropdown then
+			state.uiHooks.refreshSlotItemDropdown()
+		end
+		if state.pickedSlotItem then
+			fns.applySlotOverride(state.pickedSlotName, state.pickedSlotItem)
+		end
+	end
+	ctx.actionMap["fun_restoreslot"] = function()
+		if not fns.isInGame() then
+			return
+		end
+		fns.restoreSlotOverride(state.pickedSlotName)
+	end
+	ctx.actionMap["fun_voting"] = function()
+		state.votingEnabled = not state.votingEnabled
+		fns.setVotingState(state.votingEnabled)
+		if state.refreshes.voting then
+			state.refreshes.voting()
+		end
+	end
+	ctx.actionMap["fun_finished"] = function()
+		state.finishedMachinesEnabled = not state.finishedMachinesEnabled
+		fns.setNumberInfoState("GeneratorsCompleted", state.finishedMachinesEnabled, state.finishedMachinesVal, "finished")
+		if state.refreshes.finished then
+			state.refreshes.finished()
+		end
+	end
+	ctx.actionMap["fun_needed"] = function()
+		state.neededMachinesEnabled = not state.neededMachinesEnabled
+		fns.setNumberInfoState("RequiredGenerators", state.neededMachinesEnabled, state.neededMachinesVal, "needed")
+		if state.refreshes.needed then
+			state.refreshes.needed()
+		end
+	end
+	ctx.actionMap["fun_fakeitem"] = function()
+		if #state.fakeItemOpts == 0 and state.uiHooks.refreshItemDropdown then
+			state.uiHooks.refreshItemDropdown()
+		end
+		fns.spawnFakeItem(state.pickedFakeItem)
+	end
+	ctx.actionMap["fun_clearfakeitems"] = fns.clearFakeItems
+end
