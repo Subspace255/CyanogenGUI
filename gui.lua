@@ -47,7 +47,6 @@ return function(ctx)
 	winScale.Scale = 1
 	winScale.Parent = win
 
-	-- Subtle background image at 0.9 transparency
 	local bgImg = Instance.new("ImageLabel")
 	bgImg.Name = "CyanBgImage"
 	bgImg.Size = UDim2.fromScale(1, 1)
@@ -517,11 +516,12 @@ return function(ctx)
 	local setDropOpen, rebuildTpDropdown
 	local setTwistedDropOpen
 	local setFakeSkinDropOpen, rebuildFakeSkinDropdown
+	local setTitleDropOpen, rebuildTitleDropdown
 
-	-- MAIN TAB (Two side-by-side option sections)
+	-- MAIN TAB: Left = Lobby / Both, Right = In-Game
 	do
-		local _, mainList = makeSectionBox(mainPage, "Main", leftX, 10, colW, secH)
-		local _, extraMainList = makeSectionBox(mainPage, "In-Game & ESP", rightX, 10, colW, secH)
+		local _, mainList = makeSectionBox(mainPage, "Lobby / Both", leftX, 10, colW, secH)
+		local _, extraMainList = makeSectionBox(mainPage, "In-Game", rightX, 10, colW, secH)
 
 		local mainRows = {}
 		local function addMainRow(inst, height, mode)
@@ -812,17 +812,17 @@ return function(ctx)
 		end)
 	end
 
-	-- FUN TAB (Two side-by-side option sections)
+	-- FUN TAB: Left = Lobby / Both, Right = In-Game (Name Changer moved to Skins)
 	do
-		local _, funList = makeSectionBox(funPage, "Fun", leftX, 10, colW, secH)
-		local _, funExtraList = makeSectionBox(funPage, "Slots, Info & Items", rightX, 10, colW, secH)
+		local _, funList = makeSectionBox(funPage, "Lobby / Both", leftX, 10, colW, secH)
+		local _, funExtraList = makeSectionBox(funPage, "In-Game", rightX, 10, colW, secH)
 
 		local funRows = {}
 		local function addFunRow(inst, height, mode)
 			table.insert(funRows, { inst = inst, height = height, mode = mode or "any" })
 		end
 
-		local hChar, hCharH = makeMiniHdr(funList, "Funny Stuff", 4)
+		local hChar, hCharH = makeMiniHdr(funList, "Character Fun", 4)
 		addFunRow(hChar, hCharH, "any")
 
 		local bSpin, bSpinH = makeToggleBtn(funList, "Spin", 0, "spin", function()
@@ -856,10 +856,10 @@ return function(ctx)
 		end)
 		addFunRow(bKill, bKillH, "any")
 
-		local glHdr, glHdrH = makeMiniHdr(funList, "Visual Twisted Whatever", 0)
+		local glHdr, glHdrH = makeMiniHdr(funExtraList, "Visual Twisted Whatever", 4)
 		addFunRow(glHdr, glHdrH, "ingame")
 
-		local glInput, glInputH = makeInputBox(funList, "Glisten Message", 0, function(txt)
+		local glInput, glInputH = makeInputBox(funExtraList, "Glisten message (5s)...", 0, function(txt)
 			state.glistenDialogueText = txt
 		end)
 		addFunRow(glInput, glInputH, "ingame")
@@ -875,7 +875,7 @@ return function(ctx)
 		sendGlBtn.Text = "Send Glisten Dialogue"
 		sendGlBtn.BorderSizePixel = 0
 		sendGlBtn.AutoButtonColor = false
-		sendGlBtn.Parent = funList
+		sendGlBtn.Parent = funExtraList
 		bindPressBounce(sendGlBtn, nil)
 		sendGlBtn.MouseButton1Click:Connect(function()
 			fns.sendSingleGlistenDialogue(state.glistenDialogueText)
@@ -893,7 +893,7 @@ return function(ctx)
 		sendVeeBtn.Text = "Send Vee Popup"
 		sendVeeBtn.BorderSizePixel = 0
 		sendVeeBtn.AutoButtonColor = false
-		sendVeeBtn.Parent = funList
+		sendVeeBtn.Parent = funExtraList
 		local sendVeeStroke = addStroke(sendVeeBtn)
 		bindPressBounce(sendVeeBtn, sendVeeStroke)
 		sendVeeBtn.MouseButton1Click:Connect(function()
@@ -901,51 +901,7 @@ return function(ctx)
 		end)
 		addFunRow(sendVeeBtn, 34, "ingame")
 
-		local nameHdr, nameHdrH = makeMiniHdr(funList, "Name Changer", 0)
-		addFunRow(nameHdr, nameHdrH, "any")
-
-		local nameInput, nameInputH = makeInputBox(funList, "Custom DisplayName...", 0, function(txt)
-			state.customNameText = txt
-			if state.nameOverrideActive then
-				fns.applyNameTagOverrides(lp.Character)
-			end
-		end)
-		addFunRow(nameInput, nameInputH, "any")
-
-		local userInput, userInputH = makeInputBox(funList, "Custom @UserName...", 0, function(txt)
-			state.customUsernameText = txt
-			if state.nameOverrideActive then
-				fns.applyNameTagOverrides(lp.Character)
-			end
-		end)
-		addFunRow(userInput, userInputH, "any")
-
-		local bApplyName, bApplyNameH = makeToggleBtn(funList, "Name Changer", 0, "name_changer", function()
-			return state.nameOverrideActive
-		end, function()
-			state.nameOverrideActive = not state.nameOverrideActive
-			if state.nameOverrideActive then
-				fns.applyNameTagOverrides(lp.Character)
-			else
-				local frame = fns.getNameTagFrame(lp.Character)
-				if frame then
-					fns.restoreNameTagLabel(frame, "DisplayName")
-					fns.restoreNameTagLabel(frame, "UserName")
-				end
-			end
-		end)
-		addFunRow(bApplyName, bApplyNameH, "any")
-
-		local bRstNameTag, bRstNameTagH = makeActionBtn(funList, "Original Name", 0, function()
-			state.nameOverrideActive = false
-			fns.restoreNameTagOverrides(lp.Character)
-			if state.refreshes.name_changer then
-				state.refreshes.name_changer()
-			end
-		end)
-		addFunRow(bRstNameTag, bRstNameTagH, "any")
-
-		local slotHdr, slotHdrH = makeMiniHdr(funExtraList, "Fake Items", 4)
+		local slotHdr, slotHdrH = makeMiniHdr(funExtraList, "Slot Overrider (In-Game)", 0)
 		addFunRow(slotHdr, slotHdrH, "ingame")
 
 		local slotDropBtn = Instance.new("TextButton")
@@ -1041,7 +997,7 @@ return function(ctx)
 		bindPressBounce(restoreSlotBtn, restoreSlotStroke)
 		addFunRow(restoreSlotBtn, 34, "ingame")
 
-		local hInfo, hInfoH = makeMiniHdr(funExtraList, "Whatever", 0)
+		local hInfo, hInfoH = makeMiniHdr(funExtraList, "Info & Machines", 0)
 		addFunRow(hInfo, hInfoH, "ingame")
 
 		local bVote, bVoteH = makeToggleBtn(funExtraList, "Voting Screen", 0, "voting", function()
@@ -1443,17 +1399,17 @@ return function(ctx)
 		end)
 	end
 
-	-- SKINS TAB (Two side-by-side option sections)
+	-- SKINS TAB: Left = Lobby / Both (Skins + Fake Skins + Name Changer + Fake Title Selector), Right = In-Game
 	do
-		local _, skinList = makeSectionBox(skinsPage, "Skins", leftX, 10, colW, secH)
-		local _, skinExtraList = makeSectionBox(skinsPage, "Anims & Head", rightX, 10, colW, secH)
+		local _, skinList = makeSectionBox(skinsPage, "Lobby / Both", leftX, 10, colW, secH)
+		local _, skinExtraList = makeSectionBox(skinsPage, "In-Game", rightX, 10, colW, secH)
 
 		local skinRows = {}
 		local function addSkinRow(inst, height)
 			table.insert(skinRows, { inst = inst, height = height })
 		end
 
-		local hSkins, hSkinsH = makeMiniHdr(skinList, "Custom Skins", 4)
+		local hSkins, hSkinsH = makeMiniHdr(skinList, "Available Skins", 4)
 		addSkinRow(hSkins, hSkinsH)
 
 		for _, s in ipairs(state.skins) do
@@ -1466,7 +1422,7 @@ return function(ctx)
 			addSkinRow(b, bH)
 		end
 
-		local hFakeSkins, hFakeSkinsH = makeMiniHdr(skinList, "Fake Vintage", 0)
+		local hFakeSkins, hFakeSkinsH = makeMiniHdr(skinList, "Fake Skins (Vintage)", 0)
 		addSkinRow(hFakeSkins, hFakeSkinsH)
 
 		local fsDropBtn = Instance.new("TextButton")
@@ -1516,6 +1472,112 @@ return function(ctx)
 		bindPressBounce(fsToggleBtn, fsToggleStroke)
 		addSkinRow(fsToggleBtn, 34)
 
+		local nameHdr, nameHdrH = makeMiniHdr(skinList, "Name Changer", 0)
+		addSkinRow(nameHdr, nameHdrH)
+
+		local nameInput, nameInputH = makeInputBox(skinList, "Custom DisplayName...", 0, function(txt)
+			state.customNameText = txt
+			if state.nameOverrideActive then
+				fns.applyNameTagOverrides(lp.Character)
+			end
+		end)
+		addSkinRow(nameInput, nameInputH)
+
+		local userInput, userInputH = makeInputBox(skinList, "Custom @UserName...", 0, function(txt)
+			state.customUsernameText = txt
+			if state.nameOverrideActive then
+				fns.applyNameTagOverrides(lp.Character)
+			end
+		end)
+		addSkinRow(userInput, userInputH)
+
+		local bApplyName, bApplyNameH = makeToggleBtn(skinList, "Name Changer", 0, "name_changer", function()
+			return state.nameOverrideActive
+		end, function()
+			state.nameOverrideActive = not state.nameOverrideActive
+			if state.nameOverrideActive then
+				fns.applyNameTagOverrides(lp.Character)
+			else
+				fns.restoreNameTagOverrides(lp.Character)
+			end
+		end)
+		addSkinRow(bApplyName, bApplyNameH)
+
+		local bRstNameTag, bRstNameTagH = makeActionBtn(skinList, "Restore Name", 0, function()
+			state.nameOverrideActive = false
+			fns.restoreNameTagOverrides(lp.Character)
+			if state.refreshes.name_changer then
+				state.refreshes.name_changer()
+			end
+		end)
+		addSkinRow(bRstNameTag, bRstNameTagH)
+
+		local titleHdr, titleHdrH = makeMiniHdr(skinList, "Fake Title Selector", 0)
+		addSkinRow(titleHdr, titleHdrH)
+
+		local titleDropBtn = Instance.new("TextButton")
+		titleDropBtn.Size = UDim2.new(1, -12, 0, 28)
+		titleDropBtn.Position = UDim2.fromOffset(6, 0)
+		titleDropBtn.BackgroundColor3 = boxDark
+		titleDropBtn.BackgroundTransparency = 0.25
+		titleDropBtn.TextColor3 = textLight
+		titleDropBtn.Font = Enum.Font.Code
+		titleDropBtn.TextSize = 12
+		titleDropBtn.Text = "Select Title   v"
+		titleDropBtn.BorderSizePixel = 0
+		titleDropBtn.AutoButtonColor = false
+		titleDropBtn.Parent = skinList
+		local titleDropStroke = addStroke(titleDropBtn)
+		bindPressBounce(titleDropBtn, titleDropStroke)
+		addSkinRow(titleDropBtn, 34)
+
+		local titleDropList = Instance.new("ScrollingFrame")
+		titleDropList.Size = UDim2.new(1, -12, 0, 0)
+		titleDropList.Position = UDim2.fromOffset(6, 0)
+		titleDropList.BackgroundColor3 = bgDark
+		titleDropList.BackgroundTransparency = 0.08
+		titleDropList.BorderSizePixel = 0
+		titleDropList.ClipsDescendants = true
+		titleDropList.ScrollBarThickness = 4
+		titleDropList.ScrollBarImageColor3 = cyan
+		titleDropList.CanvasSize = UDim2.fromOffset(0, 0)
+		titleDropList.Visible = false
+		titleDropList.ZIndex = 32
+		titleDropList.Parent = skinList
+		addStroke(titleDropList, cyan, 1)
+
+		local applyTitleBtn = Instance.new("TextButton")
+		applyTitleBtn.Size = UDim2.new(1, -12, 0, 28)
+		applyTitleBtn.Position = UDim2.fromOffset(6, 0)
+		applyTitleBtn.BackgroundColor3 = cyan
+		applyTitleBtn.BackgroundTransparency = 0.15
+		applyTitleBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+		applyTitleBtn.Font = Enum.Font.Code
+		applyTitleBtn.TextSize = 12
+		applyTitleBtn.Text = "Apply Fake Title"
+		applyTitleBtn.BorderSizePixel = 0
+		applyTitleBtn.AutoButtonColor = false
+		applyTitleBtn.Parent = skinList
+		bindPressBounce(applyTitleBtn, nil)
+		addSkinRow(applyTitleBtn, 34)
+
+		local restoreTitleBtn = Instance.new("TextButton")
+		restoreTitleBtn.Size = UDim2.new(1, -12, 0, 28)
+		restoreTitleBtn.Position = UDim2.fromOffset(6, 0)
+		restoreTitleBtn.BackgroundColor3 = boxDark
+		restoreTitleBtn.BackgroundTransparency = 0.35
+		restoreTitleBtn.TextColor3 = textLight
+		restoreTitleBtn.Font = Enum.Font.Code
+		restoreTitleBtn.TextSize = 12
+		restoreTitleBtn.Text = "Restore Title"
+		restoreTitleBtn.BorderSizePixel = 0
+		restoreTitleBtn.AutoButtonColor = false
+		restoreTitleBtn.Parent = skinList
+		local restoreTitleStroke = addStroke(restoreTitleBtn)
+		bindPressBounce(restoreTitleBtn, restoreTitleStroke)
+		addSkinRow(restoreTitleBtn, 34)
+
+		-- Right column (In-Game)
 		local hTwisted, hTwistedH = makeMiniHdr(skinExtraList, "Twisted Animations", 4)
 		addSkinRow(hTwisted, hTwistedH)
 
@@ -1590,7 +1652,9 @@ return function(ctx)
 				[skinList] = 4,
 				[skinExtraList] = 4,
 			}
-			local fsDropY, fsToggleBaseY, twDropY, twToggleBaseY = 0, 0, 0, 0
+			local fsDropY, fsToggleBaseY, titleDropY, applyTitleBaseY, restoreTitleBaseY = 0, 0, 0, 0, 0
+			local twDropY, twToggleBaseY = 0, 0
+
 			for _, row in ipairs(skinRows) do
 				local p = row.inst.Parent
 				local curY = curYByParent[p] or 4
@@ -1599,6 +1663,12 @@ return function(ctx)
 					fsDropY = curY
 				elseif row.inst == fsToggleBtn then
 					fsToggleBaseY = curY
+				elseif row.inst == titleDropBtn then
+					titleDropY = curY
+				elseif row.inst == applyTitleBtn then
+					applyTitleBaseY = curY
+				elseif row.inst == restoreTitleBtn then
+					restoreTitleBaseY = curY
 				elseif row.inst == twDropBtn then
 					twDropY = curY
 				elseif row.inst == twToggleBtn then
@@ -1607,9 +1677,25 @@ return function(ctx)
 				curYByParent[p] = curY + row.height
 			end
 
-			local fsVisH = state.fakeSkinDropOpen and math.min(#state.fakeSkinOpts * 26, 130) or 0
+			local fsShift = state.fakeSkinDropOpen and (math.min(#state.fakeSkinOpts * 26, 130) + 4) or 0
 			fsDropList.Position = UDim2.fromOffset(6, fsDropY + 30)
-			fsToggleBtn.Position = UDim2.fromOffset(6, fsToggleBaseY + fsVisH + (state.fakeSkinDropOpen and 4 or 0))
+			fsToggleBtn.Position = UDim2.fromOffset(6, fsToggleBaseY + fsShift)
+
+			local titleShift = state.titleDropOpen and (math.min(#state.titleOpts * 26, 130) + 4) or 0
+			titleDropList.Position = UDim2.fromOffset(6, titleDropY + fsShift + 30)
+			applyTitleBtn.Position = UDim2.fromOffset(6, applyTitleBaseY + fsShift + titleShift)
+			restoreTitleBtn.Position = UDim2.fromOffset(6, restoreTitleBaseY + fsShift + titleShift)
+
+			for _, row in ipairs(skinRows) do
+				if row.inst.Parent == skinList and row.inst ~= fsDropBtn and row.inst ~= fsToggleBtn and row.inst ~= titleDropBtn and row.inst ~= applyTitleBtn and row.inst ~= restoreTitleBtn then
+					local baseY = row.inst.Position.Y.Offset
+					if baseY > fsToggleBaseY and baseY < titleDropY then
+						row.inst.Position = UDim2.fromOffset(6, baseY + fsShift)
+					elseif baseY > restoreTitleBaseY then
+						row.inst.Position = UDim2.fromOffset(6, baseY + fsShift + titleShift)
+					end
+				end
+			end
 
 			local twVisH = state.twistedDropOpen and math.min(#state.twistedAnimPacks * 26, 130) or 0
 			twDropList.Position = UDim2.fromOffset(6, twDropY + 30)
@@ -1624,6 +1710,86 @@ return function(ctx)
 					end
 				end
 			end
+		end
+
+		state.uiHooks.syncTitleUi = function()
+			local active = state.titleOverrideActive == true
+			applyTitleBtn.Text = active and "Fake Title Applied  [ON]" or "Apply Fake Title"
+			TweenService:Create(applyTitleBtn, tFast, {
+				BackgroundColor3 = active and Color3.fromRGB(120, 245, 220) or cyan,
+			}):Play()
+		end
+
+		setTitleDropOpen = function(v)
+			state.titleDropOpen = v
+			titleDropBtn.Text = (state.pickedTitle and state.pickedTitle.name or "Select Title") .. (v and "   ^" or "   v")
+			local totalH = #state.titleOpts * 26
+			local visH = math.min(totalH, 130)
+			if v then
+				titleDropList.CanvasSize = UDim2.fromOffset(0, totalH)
+				titleDropList.Visible = true
+				titleDropList.Size = UDim2.new(1, -12, 0, 0)
+				TweenService:Create(titleDropList, tFast, { Size = UDim2.new(1, -12, 0, visH) }):Play()
+			else
+				local tw = TweenService:Create(titleDropList, tFast, { Size = UDim2.new(1, -12, 0, 0) })
+				tw:Play()
+				tw.Completed:Connect(function()
+					if not state.titleDropOpen then
+						titleDropList.Visible = false
+					end
+				end)
+			end
+			layoutSkinRows()
+		end
+
+		rebuildTitleDropdown = function()
+			for _, ch in ipairs(titleDropList:GetChildren()) do
+				if ch:IsA("TextButton") then
+					ch:Destroy()
+				end
+			end
+			state.titleOpts = fns.getTitleOptions()
+			local matched = nil
+			if state.pickedTitle then
+				for _, opt in ipairs(state.titleOpts) do
+					if opt.id == state.pickedTitle.id or opt.name == state.pickedTitle.name then
+						matched = opt
+						break
+					end
+				end
+			end
+			state.pickedTitle = matched or state.titleOpts[1]
+			titleDropBtn.Text = (state.pickedTitle and state.pickedTitle.name or "No Titles Found") .. (state.titleDropOpen and "   ^" or "   v")
+
+			for idx, opt in ipairs(state.titleOpts) do
+				local b = Instance.new("TextButton")
+				b.Size = UDim2.new(1, 0, 0, 26)
+				b.Position = UDim2.fromOffset(0, (idx - 1) * 26)
+				b.BackgroundColor3 = boxDark
+				b.BackgroundTransparency = 0.2
+				b.TextColor3 = textLight
+				b.Font = Enum.Font.Code
+				b.TextSize = 12
+				b.Text = opt.name
+				b.BorderSizePixel = 0
+				b.AutoButtonColor = false
+				b.ZIndex = 33
+				b.Parent = titleDropList
+				b.MouseEnter:Connect(function()
+					TweenService:Create(b, tFast, { BackgroundColor3 = cyan, BackgroundTransparency = 0.15, TextColor3 = Color3.fromRGB(0, 0, 0) }):Play()
+				end)
+				b.MouseLeave:Connect(function()
+					TweenService:Create(b, tFast, { BackgroundColor3 = boxDark, BackgroundTransparency = 0.2, TextColor3 = textLight }):Play()
+				end)
+				b.MouseButton1Click:Connect(function()
+					state.pickedTitle = opt
+					setTitleDropOpen(false)
+					if state.titleOverrideActive then
+						fns.applyFakeTitle(opt, lp.Character)
+					end
+				end)
+			end
+			layoutSkinRows()
 		end
 
 		state.uiHooks.syncFakeSkinToggleUi = function()
@@ -1758,6 +1924,24 @@ return function(ctx)
 		state.uiHooks.setTwistedDropOpen = setTwistedDropOpen
 		state.uiHooks.setFakeSkinDropOpen = setFakeSkinDropOpen
 		state.uiHooks.rebuildFakeSkinDropdown = rebuildFakeSkinDropdown
+		state.uiHooks.setTitleDropOpen = setTitleDropOpen
+		state.uiHooks.rebuildTitleDropdown = rebuildTitleDropdown
+
+		titleDropBtn.MouseButton1Click:Connect(function()
+			rebuildTitleDropdown()
+			setTitleDropOpen(not state.titleDropOpen)
+		end)
+		applyTitleBtn.MouseButton1Click:Connect(function()
+			if not state.pickedTitle then
+				rebuildTitleDropdown()
+			end
+			if state.pickedTitle then
+				fns.applyFakeTitle(state.pickedTitle, lp.Character)
+			end
+		end)
+		restoreTitleBtn.MouseButton1Click:Connect(function()
+			fns.restoreFakeTitle(lp.Character)
+		end)
 
 		fsDropBtn.MouseButton1Click:Connect(function()
 			rebuildFakeSkinDropdown()
@@ -1822,76 +2006,121 @@ return function(ctx)
 		end)
 
 		rebuildFakeSkinDropdown()
+		rebuildTitleDropdown()
 		layoutSkinRows()
 		if state.uiHooks.syncTwistedToggleUi then
 			state.uiHooks.syncTwistedToggleUi()
 		end
 	end
 
-	-- TELEPORTS TAB (Two side-by-side option sections)
+	-- TELEPORTS TAB: Left = Lobby / Both, Right = In-Game
 	do
-		local _, tpList = makeSectionBox(tpPage, "Teleports", leftX, 10, colW, secH)
-		local _, tpQuickList = makeSectionBox(tpPage, "Quick Actions", rightX, 10, colW, secH)
+		local _, tpLobbyList = makeSectionBox(tpPage, "Lobby / Both", leftX, 10, colW, secH)
+		local _, tpIngameList = makeSectionBox(tpPage, "In-Game", rightX, 10, colW, secH)
 
-		local tpY = 4
-		local tpHdr, tpStartY = makeMiniHdr(tpList, "Teleports", tpY)
-		tpY += tpStartY
-		local dropBtn = Instance.new("TextButton")
-		dropBtn.Size = UDim2.new(1, -12, 0, 28)
-		dropBtn.Position = UDim2.fromOffset(6, tpY)
-		dropBtn.BackgroundColor3 = boxDark
-		dropBtn.BackgroundTransparency = 0.25
-		dropBtn.TextColor3 = textLight
-		dropBtn.Font = Enum.Font.Code
-		dropBtn.TextSize = 12
-		dropBtn.Text = state.pickedTp.name .. "   v"
-		dropBtn.BorderSizePixel = 0
-		dropBtn.AutoButtonColor = false
-		dropBtn.Parent = tpList
-		local dropStroke = addStroke(dropBtn)
-		bindPressBounce(dropBtn, dropStroke)
+		local lobbyY = 4
+		local lobbyHdr, lobbyHdrH = makeMiniHdr(tpLobbyList, "Lobby Teleports", lobbyY)
+		lobbyY += lobbyHdrH
 
-		local dropList = Instance.new("ScrollingFrame")
-		dropList.Size = UDim2.new(1, -12, 0, 0)
-		dropList.Position = UDim2.fromOffset(6, tpY + 30)
-		dropList.BackgroundColor3 = bgDark
-		dropList.BackgroundTransparency = 0.08
-		dropList.BorderSizePixel = 0
-		dropList.ClipsDescendants = true
-		dropList.ScrollBarThickness = 4
-		dropList.ScrollBarImageColor3 = cyan
-		dropList.CanvasSize = UDim2.fromOffset(0, 0)
-		dropList.Visible = false
-		dropList.ZIndex = 25
-		dropList.Parent = tpList
-		addStroke(dropList, cyan, 1)
+		local lobbyDropBtn = Instance.new("TextButton")
+		lobbyDropBtn.Size = UDim2.new(1, -12, 0, 28)
+		lobbyDropBtn.Position = UDim2.fromOffset(6, lobbyY)
+		lobbyDropBtn.BackgroundColor3 = boxDark
+		lobbyDropBtn.BackgroundTransparency = 0.25
+		lobbyDropBtn.TextColor3 = textLight
+		lobbyDropBtn.Font = Enum.Font.Code
+		lobbyDropBtn.TextSize = 12
+		lobbyDropBtn.Text = (state.lobbyTps[1] and state.lobbyTps[1].name or "Lobby TP") .. "   v"
+		lobbyDropBtn.BorderSizePixel = 0
+		lobbyDropBtn.AutoButtonColor = false
+		lobbyDropBtn.Parent = tpLobbyList
+		local lobbyDropStroke = addStroke(lobbyDropBtn)
+		bindPressBounce(lobbyDropBtn, lobbyDropStroke)
 
-		local tpBtn = Instance.new("TextButton")
-		tpBtn.Size = UDim2.new(1, -12, 0, 30)
-		tpBtn.Position = UDim2.fromOffset(6, tpY + 36)
-		tpBtn.BackgroundColor3 = cyan
-		tpBtn.BackgroundTransparency = 0.15
-		tpBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
-		tpBtn.Font = Enum.Font.Code
-		tpBtn.TextSize = 12
-		tpBtn.Text = "Teleport"
-		tpBtn.BorderSizePixel = 0
-		tpBtn.AutoButtonColor = false
-		tpBtn.Parent = tpList
-		bindPressBounce(tpBtn, nil)
+		local lobbyDropList = Instance.new("ScrollingFrame")
+		lobbyDropList.Size = UDim2.new(1, -12, 0, 0)
+		lobbyDropList.Position = UDim2.fromOffset(6, lobbyY + 30)
+		lobbyDropList.BackgroundColor3 = bgDark
+		lobbyDropList.BackgroundTransparency = 0.08
+		lobbyDropList.BorderSizePixel = 0
+		lobbyDropList.ClipsDescendants = true
+		lobbyDropList.ScrollBarThickness = 4
+		lobbyDropList.ScrollBarImageColor3 = cyan
+		lobbyDropList.CanvasSize = UDim2.fromOffset(0, 0)
+		lobbyDropList.Visible = false
+		lobbyDropList.ZIndex = 25
+		lobbyDropList.Parent = tpLobbyList
+		addStroke(lobbyDropList, cyan, 1)
 
-		local qY = 4
-		local _, qHdrH = makeMiniHdr(tpQuickList, "Shortcuts", qY)
-		qY += qHdrH
+		local lobbyTpBtn = Instance.new("TextButton")
+		lobbyTpBtn.Size = UDim2.new(1, -12, 0, 30)
+		lobbyTpBtn.Position = UDim2.fromOffset(6, lobbyY + 36)
+		lobbyTpBtn.BackgroundColor3 = cyan
+		lobbyTpBtn.BackgroundTransparency = 0.15
+		lobbyTpBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+		lobbyTpBtn.Font = Enum.Font.Code
+		lobbyTpBtn.TextSize = 12
+		lobbyTpBtn.Text = "Teleport (Lobby)"
+		lobbyTpBtn.BorderSizePixel = 0
+		lobbyTpBtn.AutoButtonColor = false
+		lobbyTpBtn.Parent = tpLobbyList
+		bindPressBounce(lobbyTpBtn, nil)
 
-		local quickTpMachBtn, quickTpMachH = makeActionBtn(tpQuickList, "TP to Nearest Machine", qY, function()
+		local igTpY = 4
+		local igTpHdr, igTpHdrH = makeMiniHdr(tpIngameList, "In-Game Teleports", igTpY)
+		igTpY += igTpHdrH
+
+		local igDropBtn = Instance.new("TextButton")
+		igDropBtn.Size = UDim2.new(1, -12, 0, 28)
+		igDropBtn.Position = UDim2.fromOffset(6, igTpY)
+		igDropBtn.BackgroundColor3 = boxDark
+		igDropBtn.BackgroundTransparency = 0.25
+		igDropBtn.TextColor3 = textLight
+		igDropBtn.Font = Enum.Font.Code
+		igDropBtn.TextSize = 12
+		igDropBtn.Text = (state.ingameTps[1] and state.ingameTps[1].name or "In-Game TP") .. "   v"
+		igDropBtn.BorderSizePixel = 0
+		igDropBtn.AutoButtonColor = false
+		igDropBtn.Parent = tpIngameList
+		local igDropStroke = addStroke(igDropBtn)
+		bindPressBounce(igDropBtn, igDropStroke)
+
+		local igDropList = Instance.new("ScrollingFrame")
+		igDropList.Size = UDim2.new(1, -12, 0, 0)
+		igDropList.Position = UDim2.fromOffset(6, igTpY + 30)
+		igDropList.BackgroundColor3 = bgDark
+		igDropList.BackgroundTransparency = 0.08
+		igDropList.BorderSizePixel = 0
+		igDropList.ClipsDescendants = true
+		igDropList.ScrollBarThickness = 4
+		igDropList.ScrollBarImageColor3 = cyan
+		igDropList.CanvasSize = UDim2.fromOffset(0, 0)
+		igDropList.Visible = false
+		igDropList.ZIndex = 25
+		igDropList.Parent = tpIngameList
+		addStroke(igDropList, cyan, 1)
+
+		local igTpBtn = Instance.new("TextButton")
+		igTpBtn.Size = UDim2.new(1, -12, 0, 30)
+		igTpBtn.Position = UDim2.fromOffset(6, igTpY + 36)
+		igTpBtn.BackgroundColor3 = cyan
+		igTpBtn.BackgroundTransparency = 0.15
+		igTpBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+		igTpBtn.Font = Enum.Font.Code
+		igTpBtn.TextSize = 12
+		igTpBtn.Text = "Teleport (In-Game)"
+		igTpBtn.BorderSizePixel = 0
+		igTpBtn.AutoButtonColor = false
+		igTpBtn.Parent = tpIngameList
+		bindPressBounce(igTpBtn, nil)
+
+		local quickMachBtn, quickMachH = makeActionBtn(tpIngameList, "TP to Nearest Machine", igTpY + 72, function()
 			if fns.isInGame() then
 				fns.tpToNearestMachineAndPrompt()
 			end
 		end)
-		qY += quickTpMachH
 
-		local quickTpItemBtn, quickTpItemH = makeActionBtn(tpQuickList, "TP to Picked Floor Item", qY, function()
+		local quickItemBtn, quickItemH = makeActionBtn(tpIngameList, "TP to Picked Floor Item", igTpY + 72 + quickMachH, function()
 			if fns.isInGame() then
 				if not state.pickedFloorItem or not state.pickedFloorItem.instance or not state.pickedFloorItem.instance.Parent then
 					if rebuildFloorItemDropdown then
@@ -1901,63 +2130,67 @@ return function(ctx)
 				fns.doTpToFloorItem(state.pickedFloorItem)
 			end
 		end)
-		qY += quickTpItemH
 
-		local quickTpFirstBtn, quickTpFirstH = makeActionBtn(tpQuickList, "TP to First Spot", qY, function()
-			if state.activeTpList and state.activeTpList[1] then
-				state.pickedTp = state.activeTpList[1]
-				dropBtn.Text = state.pickedTp.name .. (state.dropOpen and "   ^" or "   v")
-				fns.doTp(state.pickedTp)
-			end
-		end)
-		qY += quickTpFirstH
+		local pickedLobbyTp = state.lobbyTps[1]
+		local pickedIngameTp = state.ingameTps[1]
+		local lobbyDropOpen = false
+		local igDropOpen = false
 
-		local function layoutTpQuickRows(inGame)
-			quickTpMachBtn.Visible = inGame
-			quickTpItemBtn.Visible = inGame
-			local curQ = 28
-			if inGame then
-				quickTpMachBtn.Position = UDim2.fromOffset(6, curQ)
-				curQ += quickTpMachH
-				quickTpItemBtn.Position = UDim2.fromOffset(6, curQ)
-				curQ += quickTpItemH
-			end
-			quickTpFirstBtn.Position = UDim2.fromOffset(6, curQ)
-		end
-
-		setDropOpen = function(v)
-			state.dropOpen = v
-			dropBtn.Text = state.pickedTp.name .. (v and "   ^" or "   v")
-			local listH = #state.activeTpList * 26
-			local visDropH = math.min(listH, 130)
+		local function setLobbyDropOpen(v)
+			lobbyDropOpen = v
+			lobbyDropBtn.Text = (pickedLobbyTp and pickedLobbyTp.name or "Lobby TP") .. (v and "   ^" or "   v")
+			local listH = #state.lobbyTps * 26
+			local visH = math.min(listH, 130)
 			if v then
-				dropList.CanvasSize = UDim2.fromOffset(0, listH)
-				dropList.Visible = true
-				dropList.Size = UDim2.new(1, -12, 0, 0)
-				TweenService:Create(dropList, tFast, { Size = UDim2.new(1, -12, 0, visDropH) }):Play()
-				TweenService:Create(tpBtn, tFast, { Position = UDim2.fromOffset(6, tpY + 36 + visDropH + 4) }):Play()
+				lobbyDropList.CanvasSize = UDim2.fromOffset(0, listH)
+				lobbyDropList.Visible = true
+				lobbyDropList.Size = UDim2.new(1, -12, 0, 0)
+				TweenService:Create(lobbyDropList, tFast, { Size = UDim2.new(1, -12, 0, visH) }):Play()
+				TweenService:Create(lobbyTpBtn, tFast, { Position = UDim2.fromOffset(6, lobbyY + 36 + visH + 4) }):Play()
 			else
-				local tw = TweenService:Create(dropList, tFast, { Size = UDim2.new(1, -12, 0, 0) })
-				TweenService:Create(tpBtn, tFast, { Position = UDim2.fromOffset(6, tpY + 36) }):Play()
+				local tw = TweenService:Create(lobbyDropList, tFast, { Size = UDim2.new(1, -12, 0, 0) })
+				TweenService:Create(lobbyTpBtn, tFast, { Position = UDim2.fromOffset(6, lobbyY + 36) }):Play()
 				tw:Play()
 				tw.Completed:Connect(function()
-					if not state.dropOpen then
-						dropList.Visible = false
+					if not lobbyDropOpen then
+						lobbyDropList.Visible = false
 					end
 				end)
 			end
 		end
 
-		rebuildTpDropdown = function()
-			for _, ch in ipairs(dropList:GetChildren()) do
+		local function setIgDropOpen(v)
+			igDropOpen = v
+			igDropBtn.Text = (pickedIngameTp and pickedIngameTp.name or "In-Game TP") .. (v and "   ^" or "   v")
+			local listH = #state.ingameTps * 26
+			local visH = math.min(listH, 130)
+			local shift = v and (visH + 4) or 0
+			if v then
+				igDropList.CanvasSize = UDim2.fromOffset(0, listH)
+				igDropList.Visible = true
+				igDropList.Size = UDim2.new(1, -12, 0, 0)
+				TweenService:Create(igDropList, tFast, { Size = UDim2.new(1, -12, 0, visH) }):Play()
+			else
+				local tw = TweenService:Create(igDropList, tFast, { Size = UDim2.new(1, -12, 0, 0) })
+				tw:Play()
+				tw.Completed:Connect(function()
+					if not igDropOpen then
+						igDropList.Visible = false
+					end
+				end)
+			end
+			TweenService:Create(igTpBtn, tFast, { Position = UDim2.fromOffset(6, igTpY + 36 + shift) }):Play()
+			TweenService:Create(quickMachBtn, tFast, { Position = UDim2.fromOffset(6, igTpY + 72 + shift) }):Play()
+			TweenService:Create(quickItemBtn, tFast, { Position = UDim2.fromOffset(6, igTpY + 72 + quickMachH + shift) }):Play()
+		end
+
+		local function populateTpLists()
+			for _, ch in ipairs(lobbyDropList:GetChildren()) do
 				if ch:IsA("TextButton") then
 					ch:Destroy()
 				end
 			end
-			state.activeTpList = fns.isInGame() and state.ingameTps or state.lobbyTps
-			state.pickedTp = state.activeTpList[1]
-			dropBtn.Text = state.pickedTp.name .. (state.dropOpen and "   ^" or "   v")
-			for idx, t in ipairs(state.activeTpList) do
+			for idx, t in ipairs(state.lobbyTps) do
 				local opt = Instance.new("TextButton")
 				opt.Size = UDim2.new(1, 0, 0, 26)
 				opt.Position = UDim2.fromOffset(0, (idx - 1) * 26)
@@ -1970,7 +2203,7 @@ return function(ctx)
 				opt.BorderSizePixel = 0
 				opt.AutoButtonColor = false
 				opt.ZIndex = 26
-				opt.Parent = dropList
+				opt.Parent = lobbyDropList
 				opt.MouseEnter:Connect(function()
 					TweenService:Create(opt, tFast, { BackgroundColor3 = cyan, BackgroundTransparency = 0.15, TextColor3 = Color3.fromRGB(0, 0, 0) }):Play()
 				end)
@@ -1978,39 +2211,108 @@ return function(ctx)
 					TweenService:Create(opt, tFast, { BackgroundColor3 = boxDark, BackgroundTransparency = 0.2, TextColor3 = textLight }):Play()
 				end)
 				opt.MouseButton1Click:Connect(function()
+					pickedLobbyTp = t
 					state.pickedTp = t
-					setDropOpen(false)
+					setLobbyDropOpen(false)
 				end)
 			end
+			if not pickedLobbyTp then
+				pickedLobbyTp = state.lobbyTps[1]
+			end
+			lobbyDropBtn.Text = (pickedLobbyTp and pickedLobbyTp.name or "Lobby TP") .. (lobbyDropOpen and "   ^" or "   v")
+
+			for _, ch in ipairs(igDropList:GetChildren()) do
+				if ch:IsA("TextButton") then
+					ch:Destroy()
+				end
+			end
+			for idx, t in ipairs(state.ingameTps) do
+				local opt = Instance.new("TextButton")
+				opt.Size = UDim2.new(1, 0, 0, 26)
+				opt.Position = UDim2.fromOffset(0, (idx - 1) * 26)
+				opt.BackgroundColor3 = boxDark
+				opt.BackgroundTransparency = 0.2
+				opt.TextColor3 = textLight
+				opt.Font = Enum.Font.Code
+				opt.TextSize = 12
+				opt.Text = t.name
+				opt.BorderSizePixel = 0
+				opt.AutoButtonColor = false
+				opt.ZIndex = 26
+				opt.Parent = igDropList
+				opt.MouseEnter:Connect(function()
+					TweenService:Create(opt, tFast, { BackgroundColor3 = cyan, BackgroundTransparency = 0.15, TextColor3 = Color3.fromRGB(0, 0, 0) }):Play()
+				end)
+				opt.MouseLeave:Connect(function()
+					TweenService:Create(opt, tFast, { BackgroundColor3 = boxDark, BackgroundTransparency = 0.2, TextColor3 = textLight }):Play()
+				end)
+				opt.MouseButton1Click:Connect(function()
+					pickedIngameTp = t
+					state.pickedTp = t
+					setIgDropOpen(false)
+				end)
+			end
+			if not pickedIngameTp then
+				pickedIngameTp = state.ingameTps[1]
+			end
+			igDropBtn.Text = (pickedIngameTp and pickedIngameTp.name or "In-Game TP") .. (igDropOpen and "   ^" or "   v")
+		end
+
+		setDropOpen = function(v)
+			if fns.isInGame() then
+				setIgDropOpen(v)
+			else
+				setLobbyDropOpen(v)
+			end
+		end
+
+		rebuildTpDropdown = function()
+			populateTpLists()
+			state.activeTpList = fns.isInGame() and state.ingameTps or state.lobbyTps
+			state.pickedTp = fns.isInGame() and (pickedIngameTp or state.activeTpList[1]) or (pickedLobbyTp or state.activeTpList[1])
 		end
 
 		state.uiHooks.setDropOpen = setDropOpen
 		state.uiHooks.rebuildTpDropdown = rebuildTpDropdown
 
-		rebuildTpDropdown()
-		layoutTpQuickRows(fns.isInGame())
-		dropBtn.MouseButton1Click:Connect(function()
-			rebuildTpDropdown()
-			setDropOpen(not state.dropOpen)
+		populateTpLists()
+		lobbyDropBtn.MouseButton1Click:Connect(function()
+			populateTpLists()
+			setLobbyDropOpen(not lobbyDropOpen)
 		end)
-		tpBtn.MouseButton1Click:Connect(function()
-			fns.doTp(state.pickedTp)
+		lobbyTpBtn.MouseButton1Click:Connect(function()
+			if not fns.isInGame() and pickedLobbyTp then
+				fns.doTp(pickedLobbyTp)
+			end
+		end)
+
+		igDropBtn.MouseButton1Click:Connect(function()
+			populateTpLists()
+			setIgDropOpen(not igDropOpen)
+		end)
+		igTpBtn.MouseButton1Click:Connect(function()
+			if fns.isInGame() and pickedIngameTp then
+				fns.doTp(pickedIngameTp)
+			end
 		end)
 
 		table.insert(state.contextCallbacks, function(inGame)
-			if state.dropOpen then
-				setDropOpen(false)
+			if lobbyDropOpen then
+				setLobbyDropOpen(false)
+			end
+			if igDropOpen then
+				setIgDropOpen(false)
 			end
 			rebuildTpDropdown()
-			layoutTpQuickRows(inGame)
-			tpHdr.Text = inGame and "-- In-Game Teleports --" or "-- Lobby Teleports --"
+			lobbyHdr.Text = inGame and "Lobby Teleports (Lobby Only)" or "Lobby Teleports"
+			igTpHdr.Text = inGame and "In-Game Teleports" or "In-Game Teleports (In-Game Only)"
 		end)
 	end
 
-	-- KEYBINDS TAB (Two side-by-side option sections)
+	-- KEYBINDS TAB: Left = Lobby / Both, Right = In-Game
 	do
-		local _, bindList = makeSectionBox(bindsPage, "Keybinds", leftX, 10, colW, secH)
-		local _, bindRightList = makeSectionBox(bindsPage, "Fun & Skins Binds", rightX, 10, colW, secH)
+		local _, bindList = makeSectionBox(bindsPage, "Lobby / Both", leftX, 10, colW, secH)
+		local _, bindRightList = makeSectionBox(bindsPage, "In-Game", rightX, 10, colW, secH)
 
 		local bindEntries = {
 			{ "main_setspeed", "Main: Set Speed", "any", bindList },
@@ -2018,19 +2320,19 @@ return function(ctx)
 			{ "main_no2022mat", "Main: Disable 2022 Materials", "any", bindList },
 			{ "main_fov", "Main: FOV Changer", "any", bindList },
 			{ "main_fullbright", "Main: Fullbright", "any", bindList },
-			{ "main_autogte", "Main: Auto GTE", "ingame", bindList },
-			{ "main_tpmachine", "Main: TP to Machine", "ingame", bindList },
-			{ "main_tpflooritem", "Main: TP to Item", "ingame", bindList },
-			{ "esp_machines", "ESP: Machine ESP", "ingame", bindList },
-			{ "esp_twisteds", "ESP: Twisted ESP", "ingame", bindList },
-			{ "esp_items", "ESP: Item ESP", "ingame", bindList },
-			{ "fun_spin", "Fun: Spin", "any", bindRightList },
-			{ "fun_trip", "Fun: Trip", "any", bindRightList },
-			{ "fun_backflip", "Fun: Backflip", "any", bindRightList },
-			{ "fun_killself", "Fun: Reset Character", "any", bindRightList },
+			{ "fun_spin", "Fun: Spin", "any", bindList },
+			{ "fun_trip", "Fun: Trip", "any", bindList },
+			{ "fun_backflip", "Fun: Backflip", "any", bindList },
+			{ "fun_killself", "Fun: Reset Character", "any", bindList },
+			{ "fun_namechanger", "Skins: Name Changer", "any", bindList },
+			{ "main_autogte", "Main: Auto GTE", "ingame", bindRightList },
+			{ "main_tpmachine", "Main: TP to Machine", "ingame", bindRightList },
+			{ "main_tpflooritem", "Main: TP to Item", "ingame", bindRightList },
+			{ "esp_machines", "ESP: Machine ESP", "ingame", bindRightList },
+			{ "esp_twisteds", "ESP: Twisted ESP", "ingame", bindRightList },
+			{ "esp_items", "ESP: Item ESP", "ingame", bindRightList },
 			{ "fun_glistendialogue", "Fun: Send Glisten Dialogue", "ingame", bindRightList },
 			{ "fun_veepopup", "Fun: Send Vee Popup", "ingame", bindRightList },
-			{ "fun_namechanger", "Fun: Name Changer", "any", bindRightList },
 			{ "fun_overrideslot", "Fun: Override Slot", "ingame", bindRightList },
 			{ "fun_restoreslot", "Fun: Restore Slot", "ingame", bindRightList },
 			{ "fun_voting", "Fun: Voting Screen", "ingame", bindRightList },
@@ -2040,11 +2342,11 @@ return function(ctx)
 			{ "fun_clearfakeitems", "Fun: Clear Fake Items", "ingame", bindRightList },
 		}
 		for _, s in ipairs(state.allSkinEntries) do
-			table.insert(bindEntries, { s.id, "Skin: " .. s.name, "any", bindRightList })
+			table.insert(bindEntries, { s.id, "Skin: " .. s.name, "any", bindList })
 		end
 
-		makeMiniHdr(bindList, "Main & ESP Binds", 4)
-		makeMiniHdr(bindRightList, "Fun & Skin Binds", 4)
+		makeMiniHdr(bindList, "Lobby & Both Binds", 4)
+		makeMiniHdr(bindRightList, "In-Game Binds", 4)
 		local bindRowsByMode = { any = {}, ingame = {}, lobby = {} }
 		for _, be in ipairs(bindEntries) do
 			local targetParent = be[4] or bindList
@@ -2147,7 +2449,7 @@ return function(ctx)
 
 	fns.syncContextVisibility(true)
 
-	-- Tab bar with smooth sliding indicator & lively page entrance
+	-- Tab bar
 	do
 		local tabDefs = {
 			{ "Main", 8, 56, mainPage },
@@ -2187,6 +2489,9 @@ return function(ctx)
 				if state.fakeSkinDropOpen and setFakeSkinDropOpen then
 					setFakeSkinDropOpen(false)
 				end
+				if state.titleDropOpen and setTitleDropOpen then
+					setTitleDropOpen(false)
+				end
 			end
 			if tabName == "Main" and rebuildFloorItemDropdown then
 				rebuildFloorItemDropdown()
@@ -2197,8 +2502,13 @@ return function(ctx)
 				if refreshSlotItemDropdown then
 					refreshSlotItemDropdown()
 				end
-			elseif tabName == "Skins" and rebuildFakeSkinDropdown then
-				rebuildFakeSkinDropdown()
+			elseif tabName == "Skins" then
+				if rebuildFakeSkinDropdown then
+					rebuildFakeSkinDropdown()
+				end
+				if rebuildTitleDropdown then
+					rebuildTitleDropdown()
+				end
 			elseif tabName == "Teleports" and rebuildTpDropdown then
 				rebuildTpDropdown()
 			end
@@ -2294,6 +2604,7 @@ return function(ctx)
 			return
 		end
 		state.destroyed = true
+		fns.restoreFakeTitle(lp.Character)
 		fns.restoreNameTagOverrides(lp.Character)
 		fns.restoreAllSlotOverrides()
 		if state.no2022MaterialsEnabled then
@@ -2341,6 +2652,7 @@ return function(ctx)
 			if state.slotItemDropOpen and setSlotItemDropOpen then setSlotItemDropOpen(false) end
 			if state.twistedDropOpen and setTwistedDropOpen then setTwistedDropOpen(false) end
 			if state.fakeSkinDropOpen and setFakeSkinDropOpen then setFakeSkinDropOpen(false) end
+			if state.titleDropOpen and setTitleDropOpen then setTitleDropOpen(false) end
 		end
 		TweenService:Create(win, tPanel, { Size = UDim2.fromOffset(w, mini and collapsedH or fullH) }):Play()
 		TweenService:Create(topLine, tFast, { BackgroundTransparency = mini and 1 or 0.35 }):Play()
@@ -2372,6 +2684,7 @@ return function(ctx)
 			if state.slotItemDropOpen and setSlotItemDropOpen then setSlotItemDropOpen(false) end
 			if state.twistedDropOpen and setTwistedDropOpen then setTwistedDropOpen(false) end
 			if state.fakeSkinDropOpen and setFakeSkinDropOpen then setFakeSkinDropOpen(false) end
+			if state.titleDropOpen and setTitleDropOpen then setTitleDropOpen(false) end
 			local tw = TweenService:Create(win, tPanel, { Size = UDim2.fromOffset(w, 0), BackgroundTransparency = 1 })
 			TweenService:Create(winScale, tSnappy, { Scale = 0.95 }):Play()
 			TweenService:Create(bgImg, tFast, { ImageTransparency = 1 }):Play()
