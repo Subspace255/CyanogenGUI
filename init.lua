@@ -1,22 +1,22 @@
 -- init.lua
--- Entrypoint: loads modules over HTTP/GitHub and starts CharacterAdded & Heartbeat loops
+-- Entrypoint: loads modules over HTTP/GitHub from the repo root and starts loops
 
-local BASE_URL = "https://raw.githubusercontent.com/<YOUR_USER>/<YOUR_REPO>/main/"
+local BASE_URL = "https://raw.githubusercontent.com/Subspace255/CyanogenGUI/main/"
 
-local function loadMod(relPath)
-	local src = game:HttpGet(BASE_URL .. relPath)
-	local fn, err = loadstring(src, "@" .. relPath)
-	assert(fn, "Failed to compile " .. relPath .. ": " .. tostring(err))
+local function loadMod(fileName)
+	local src = game:HttpGet(BASE_URL .. fileName)
+	local fn, err = loadstring(src, "@" .. fileName)
+	assert(fn, "Failed to compile " .. fileName .. ": " .. tostring(err))
 	return fn()
 end
 
-local ctx = loadMod("core/state.lua")
-loadMod("modules/main.lua")(ctx)
-loadMod("modules/fun.lua")(ctx)
-loadMod("modules/skins.lua")(ctx)
-loadMod("modules/teleports.lua")(ctx)
-loadMod("ui/gui.lua")(ctx)
-loadMod("ui/loading.lua")(ctx)
+local ctx = loadMod("state.lua")
+loadMod("main.lua")(ctx)
+loadMod("fun.lua")(ctx)
+loadMod("skins.lua")(ctx)
+loadMod("teleports.lua")(ctx)
+loadMod("gui.lua")(ctx)
+loadMod("loading.lua")(ctx)
 
 local lp = ctx.lp
 local state = ctx.state
