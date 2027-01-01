@@ -537,7 +537,7 @@ return function(ctx)
 	do
 		local _, mainList = makeSectionBox(mainPage, "Main", 10, 10, colW, secH)
 		local _, guideInner = makeSectionBox(mainPage, "Guide", 20 + colW, 10, colW, secH)
-		makeGuide(guideInner, "-- Lobby & In-Game --\nSet Speed & Add Walkspeed\nrestore cleanly when off.\nJumpPower is 0 when off.\n\n-- No 2022 Materials --\nTurns off Use2022Materials.\n\n-- In-Game --\nAuto GTE, Machine TP,\nFloor Item TP, and ESPs.")
+		makeGuide(guideInner, "-- Lobby & In-Game --\nSet Speed & Add Walkspeed\nrestore cleanly when off.\nJumpPower is 0 when off.\nFinish Meter Mastery boosts\nmovement speed & velocity.\n\n-- No 2022 Materials --\nTurns off Use2022Materials.\n\n-- In-Game --\nAuto GTE, Machine TP,\nFloor Item TP, and ESPs.")
 
 		local mainRows = {}
 		local function addMainRow(inst, height, mode)
@@ -569,6 +569,23 @@ return function(ctx)
 			end
 		end)
 		addMainRow(sAddSpeed, sAddSpeedH, "any")
+
+		local bMastery, bMasteryH = makeToggleBtn(mainList, "Finish Meter Mastery", 0, "travelboost", function()
+			return state.travelBoostEnabled == true
+		end, function()
+			if fns.setTravelBoost then
+				fns.setTravelBoost(not state.travelBoostEnabled)
+			end
+		end)
+		addMainRow(bMastery, bMasteryH, "any")
+
+		local sMasterySpeed, sMasterySpeedH = makeSlider(mainList, "Mastery Boost Speed", 40, 300, state.travelBoostSpeed or 140, 0, function(v)
+			state.travelBoostSpeed = v
+			if state.travelBoostEnabled and fns.setTravelBoost then
+				fns.setTravelBoost(true, v)
+			end
+		end)
+		addMainRow(sMasterySpeed, sMasterySpeedH, "any")
 
 		local bJump, bJumpH = makeToggleBtn(mainList, "JumpPower Changer", 0, "jumppower", function()
 			return state.jumpPowerEnabled
@@ -1928,6 +1945,7 @@ return function(ctx)
 
 		local bindEntries = {
 			{ "main_setspeed", "Main: Set Speed", "any" },
+			{ "main_travelboost", "Main: Finish Meter Mastery", "any" },
 			{ "main_jumppower", "Main: JumpPower", "any" },
 			{ "main_no2022mat", "Main: Disable 2022 Materials", "any" },
 			{ "main_fov", "Main: FOV Changer", "any" },
@@ -2200,6 +2218,9 @@ return function(ctx)
 			return
 		end
 		state.destroyed = true
+		if fns.setTravelBoost then
+			fns.setTravelBoost(false)
+		end
 		fns.restoreNameTagOverrides(lp.Character)
 		fns.restoreAllSlotOverrides()
 		if state.no2022MaterialsEnabled then
