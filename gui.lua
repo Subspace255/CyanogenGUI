@@ -822,7 +822,7 @@ return function(ctx)
 			table.insert(funRows, { inst = inst, height = height, mode = mode or "any" })
 		end
 
-		local hChar, hCharH = makeMiniHdr(funList, "Character Fun", 4)
+		local hChar, hCharH = makeMiniHdr(funList, "Funny Stuff", 4)
 		addFunRow(hChar, hCharH, "any")
 
 		local bSpin, bSpinH = makeToggleBtn(funList, "Spin", 0, "spin", function()
@@ -859,7 +859,7 @@ return function(ctx)
 		local glHdr, glHdrH = makeMiniHdr(funList, "Visual Twisted Whatever", 0)
 		addFunRow(glHdr, glHdrH, "ingame")
 
-		local glInput, glInputH = makeInputBox(funList, "Glisten message (5s)...", 0, function(txt)
+		local glInput, glInputH = makeInputBox(funList, "Glisten Message", 0, function(txt)
 			state.glistenDialogueText = txt
 		end)
 		addFunRow(glInput, glInputH, "ingame")
@@ -936,7 +936,7 @@ return function(ctx)
 		end)
 		addFunRow(bApplyName, bApplyNameH, "any")
 
-		local bRstNameTag, bRstNameTagH = makeActionBtn(funList, "Restore Name", 0, function()
+		local bRstNameTag, bRstNameTagH = makeActionBtn(funList, "Original Name", 0, function()
 			state.nameOverrideActive = false
 			fns.restoreNameTagOverrides(lp.Character)
 			if state.refreshes.name_changer then
@@ -945,7 +945,7 @@ return function(ctx)
 		end)
 		addFunRow(bRstNameTag, bRstNameTagH, "any")
 
-		local slotHdr, slotHdrH = makeMiniHdr(funExtraList, "Slot Overrider (In-Game)", 4)
+		local slotHdr, slotHdrH = makeMiniHdr(funExtraList, "Fake Items", 4)
 		addFunRow(slotHdr, slotHdrH, "ingame")
 
 		local slotDropBtn = Instance.new("TextButton")
@@ -1041,7 +1041,7 @@ return function(ctx)
 		bindPressBounce(restoreSlotBtn, restoreSlotStroke)
 		addFunRow(restoreSlotBtn, 34, "ingame")
 
-		local hInfo, hInfoH = makeMiniHdr(funExtraList, "Info & Machines", 0)
+		local hInfo, hInfoH = makeMiniHdr(funExtraList, "Whatever", 0)
 		addFunRow(hInfo, hInfoH, "ingame")
 
 		local bVote, bVoteH = makeToggleBtn(funExtraList, "Voting Screen", 0, "voting", function()
@@ -1453,7 +1453,7 @@ return function(ctx)
 			table.insert(skinRows, { inst = inst, height = height })
 		end
 
-		local hSkins, hSkinsH = makeMiniHdr(skinList, "Available Skins", 4)
+		local hSkins, hSkinsH = makeMiniHdr(skinList, "Custom Skins", 4)
 		addSkinRow(hSkins, hSkinsH)
 
 		for _, s in ipairs(state.skins) do
@@ -1466,7 +1466,7 @@ return function(ctx)
 			addSkinRow(b, bH)
 		end
 
-		local hFakeSkins, hFakeSkinsH = makeMiniHdr(skinList, "Fake Skins (Vintage)", 0)
+		local hFakeSkins, hFakeSkinsH = makeMiniHdr(skinList, "Fake Vintage", 0)
 		addSkinRow(hFakeSkins, hFakeSkinsH)
 
 		local fsDropBtn = Instance.new("TextButton")
