@@ -187,6 +187,23 @@ return function(ctx)
 	end
 
 	-- Fake Title Changer helpers (reads ReplicatedStorage.SharedData.Titles)
+	local function normalizeAssetId(val)
+		if type(val) == "number" and val > 0 then
+			return "rbxassetid://" .. tostring(math.floor(val))
+		end
+		if type(val) ~= "string" then
+			return nil
+		end
+		local trimmed = string.match(val, "^%s*(.-)%s*$")
+		if not trimmed or trimmed == "" or trimmed == "0" or trimmed == "rbxassetid://0" or trimmed == "rbxthumb://0" then
+			return nil
+		end
+		if string.match(trimmed, "^%d+$") then
+			return "rbxassetid://" .. trimmed
+		end
+		return trimmed
+	end
+
 	local function findTitleObjects(char)
 		local results = {}
 		local frame = getNameTagFrame(char)
@@ -212,7 +229,6 @@ return function(ctx)
 			return
 		end
 
-		-- Check direct child presets first (avoid DEPRECATED folder)
 		local matchedDirect = nil
 		for _, ch in ipairs(titleObj:GetChildren()) do
 			if ch:IsA("UIGradient") and string.lower(ch.Name) == string.lower(presetName) then
@@ -309,10 +325,8 @@ return function(ctx)
 			if type(entry) == "table" then
 				local label = (type(entry.DisplayName) == "string" and entry.DisplayName ~= "") and entry.DisplayName or tostring(key)
 				local gradName = entry.TextGradient or entry.UIGradient or "Normal"
-				local imgId = entry.Icon or entry.Image
-				if type(imgId) ~= "string" or imgId == "" or imgId == "rbxassetid://0" then
-					imgId = nil
-				end
+				local rawImg = entry.Icon or entry.Image or entry.ImageId or entry.AssetId or entry.Texture or entry.IconId
+				local imgId = normalizeAssetId(rawImg)
 				table.insert(results, {
 					id = tostring(key),
 					name = label,
@@ -352,9 +366,9 @@ return function(ctx)
 		if imgObj and (imgObj:IsA("ImageLabel") or imgObj:IsA("ImageButton")) then
 			if chosen.image then
 				imgObj.Image = chosen.image
+				imgObj.ImageTransparency = 0
 				imgObj.Visible = true
 			else
-				imgObj.Image = ""
 				imgObj.Visible = false
 			end
 		end
