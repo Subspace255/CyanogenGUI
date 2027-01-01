@@ -506,25 +506,8 @@ return function(ctx)
 	local tpPage = makePage()
 	local bindsPage = makePage()
 
-	local colW = (w - 30) / 2
+	local fullW = w - 20
 	local secH = bodyH - 20
-
-	local function makeGuide(parentInner, txt)
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(1, -8, 0, 0)
-		lbl.Position = UDim2.fromOffset(4, 4)
-		lbl.BackgroundTransparency = 1
-		lbl.Text = txt
-		lbl.TextColor3 = textLight
-		lbl.TextTransparency = 0.15
-		lbl.Font = Enum.Font.Code
-		lbl.TextSize = 12
-		lbl.TextWrapped = true
-		lbl.AutomaticSize = Enum.AutomaticSize.Y
-		lbl.TextXAlignment = Enum.TextXAlignment.Left
-		lbl.TextYAlignment = Enum.TextYAlignment.Top
-		lbl.Parent = parentInner
-	end
 
 	local setFloorItemDropOpen, rebuildFloorItemDropdown
 	local setItemDropOpen, refreshItemDropdown
@@ -535,9 +518,7 @@ return function(ctx)
 
 	-- MAIN TAB
 	do
-		local _, mainList = makeSectionBox(mainPage, "Main", 10, 10, colW, secH)
-		local _, guideInner = makeSectionBox(mainPage, "Guide", 20 + colW, 10, colW, secH)
-		makeGuide(guideInner, "-- Lobby & In-Game --\nSet Speed & Add Walkspeed\nrestore cleanly when off.\nJumpPower is 0 when off.\n\n-- No 2022 Materials --\nTurns off Use2022Materials.\n\n-- In-Game --\nAuto GTE, Machine TP,\nFloor Item TP, and ESPs.")
+		local _, mainList = makeSectionBox(mainPage, "Main", 10, 10, fullW, secH)
 
 		local mainRows = {}
 		local function addMainRow(inst, height, mode)
@@ -824,9 +805,7 @@ return function(ctx)
 
 	-- FUN TAB
 	do
-		local _, funList = makeSectionBox(funPage, "Fun", 10, 10, colW, secH)
-		local _, guideInner = makeSectionBox(funPage, "Guide", 20 + colW, 10, colW, secH)
-		makeGuide(guideInner, "-- Fun Options --\nSpin, Trip, Backflip,\nReset Character.\n\n-- In-Game Glisten & Vee --\nSingle Glisten line (5s)\nand Vee popup using\nexisting textures.\n\n-- Name Changer --\nEdit DisplayName and\nUserName on your NameTag\nwith restore support.\n\n-- In-Game Slot Overrider --\nSlot1, Slot2, or Slot3 in\nCharacter.Inventory.\n\n-- Fake Items --\nCollidable & unanchored.")
+		local _, funList = makeSectionBox(funPage, "Fun", 10, 10, fullW, secH)
 
 		local funRows = {}
 		local function addFunRow(inst, height, mode)
@@ -1451,9 +1430,7 @@ return function(ctx)
 
 	-- SKINS TAB
 	do
-		local _, skinList = makeSectionBox(skinsPage, "Skins", 10, 10, colW, secH)
-		local _, guideInner = makeSectionBox(skinsPage, "Guide", 20 + colW, 10, colW, secH)
-		makeGuide(guideInner, "-- Skins Guide --\nClick a skin to toggle\ntextures and anims.\n\n-- Fake Skins (Vintage) --\nReads Config.ModuleName and\nlists Vintage skins from\nSharedData.SkinData.\n\n-- Twisted Animations --\nPick a Twisted pack in the\ndropdown and toggle it on\nor off cleanly.\n\n-- Head Texture Swapper --\nSwitches between\nConfig.NormalTexture,\nBlinkTexture, and HurtTexture\nfor your Head only.\n\n-- Controls --\nPress [G] to hide/show.")
+		local _, skinList = makeSectionBox(skinsPage, "Skins", 10, 10, fullW, secH)
 
 		local skinRows = {}
 		local function addSkinRow(inst, height)
@@ -1834,9 +1811,7 @@ return function(ctx)
 
 	-- TELEPORTS TAB
 	do
-		local _, tpList = makeSectionBox(tpPage, "Teleports", 10, 10, colW, secH)
-		local _, guideInner = makeSectionBox(tpPage, "Guide", 20 + colW, 10, colW, secH)
-		makeGuide(guideInner, "-- Teleports --\nSwitches automatically\nbetween Lobby and\nIn-Game spots.\n\nIn-Game:\nElevators.Elevator\n& Baseplate.")
+		local _, tpList = makeSectionBox(tpPage, "Teleports", 10, 10, fullW, secH)
 
 		local tpY = 4
 		local tpHdr, tpStartY = makeMiniHdr(tpList, "Teleports", tpY)
@@ -1967,9 +1942,7 @@ return function(ctx)
 
 	-- KEYBINDS TAB
 	do
-		local _, bindList = makeSectionBox(bindsPage, "Keybinds", 10, 10, colW, secH)
-		local _, guideInner = makeSectionBox(bindsPage, "Guide", 20 + colW, 10, colW, secH)
-		makeGuide(guideInner, "-- Keybinds Guide --\nClick a key button to\nassign a key.\n\nPress Backspace or\nEscape to clear a\nbound key.")
+		local _, bindList = makeSectionBox(bindsPage, "Keybinds", 10, 10, fullW, secH)
 
 		local bindEntries = {
 			{ "main_setspeed", "Main: Set Speed", "any" },
