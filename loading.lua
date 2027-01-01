@@ -75,11 +75,11 @@ return function(ctx)
 	loadTxt.Position = UDim2.fromOffset(0, txtH)
 	loadTxt.BackgroundTransparency = 1
 	loadTxt.BorderSizePixel = 0
-	loadTxt.Text = "Cyanogen"
+	loadTxt.Text = "Welcome to Cyanogen!"
 	loadTxt.TextColor3 = cyan
 	loadTxt.TextTransparency = 1
 	loadTxt.Font = Enum.Font.Ubuntu
-	loadTxt.TextSize = 36
+	loadTxt.TextSize = 24
 	loadTxt.ZIndex = 202
 	loadTxt.Parent = txtMask
 
