@@ -84,7 +84,7 @@ return function(ctx)
 	loadTxt.Parent = txtMask
 
 	task.spawn(function()
-		TweenService:Create(loader, tOut, { BackgroundTransparency = 0.5 }):Play()
+		TweenService:Create(loader, tOut, { BackgroundTransparency = 0.25 }):Play()
 		task.wait(0.15)
 		loadIcon.ImageTransparency = 0
 		loadScale.Scale = 0.2
