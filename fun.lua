@@ -1,5 +1,5 @@
--- modules/fun.lua
--- Character fun actions, NameTag changer, inventory slot overrider, info counters, and fake items
+-- fun.lua
+-- Character fun actions, NameTag changer, inventory slot overrider, info counters, and pickable fake items
 
 return function(ctx)
 	local ReplicatedStorage = ctx.services.ReplicatedStorage
@@ -7,6 +7,16 @@ return function(ctx)
 	local lp = ctx.lp
 	local state = ctx.state
 	local fns = ctx.fns
+
+	state.spawnedFakeItems = state.spawnedFakeItems or {}
+	state.fakeItemPromptConns = state.fakeItemPromptConns or {}
+	state.heldFakeItem = state.heldFakeItem or nil
+
+	local function notifyFakeSlotUi()
+		if state.uiHooks and state.uiHooks.refreshFakeSlotUi then
+			state.uiHooks.refreshFakeSlotUi()
+		end
+	end
 
 	function fns.getNameTagFrame(char)
 		local targetChar = char or lp.Character
@@ -281,12 +291,24 @@ return function(ctx)
 	end
 
 	function fns.clearFakeItems()
+		for _, conn in ipairs(state.fakeItemPromptConns) do
+			if conn and conn.Connected then
+				conn:Disconnect()
+			end
+		end
+		table.clear(state.fakeItemPromptConns)
+
 		for _, inst in ipairs(state.spawnedFakeItems) do
 			if inst and inst.Parent then
 				inst:Destroy()
 			end
 		end
 		table.clear(state.spawnedFakeItems)
+	end
+
+	function fns.clearFakeSlot()
+		state.heldFakeItem = nil
+		notifyFakeSlotUi()
 	end
 
 	function fns.getItemTemplates()
@@ -347,20 +369,56 @@ return function(ctx)
 		return container:FindFirstChildWhichIsA("BasePart", true)
 	end
 
+	local function attachPickupPrompt(clone, opt, mainPart)
+		local promptAdornee = (clone:IsA("BasePart") and clone) or mainPart
+		if not promptAdornee then
+			return
+		end
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "CyanFakePickupPrompt"
+		prompt.ActionText = "Pick Up"
+		prompt.ObjectText = opt.name
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 10
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = promptAdornee
+
+		local conn = prompt.Triggered:Connect(function(plr)
+			if plr ~= lp then
+				return
+			end
+			state.heldFakeItem = {
+				name = opt.name,
+				source = opt.source,
+			}
+			for i = #state.spawnedFakeItems, 1, -1 do
+				if state.spawnedFakeItems[i] == clone then
+					table.remove(state.spawnedFakeItems, i)
+					break
+				end
+			end
+			if clone and clone.Parent then
+				clone:Destroy()
+			end
+			notifyFakeSlotUi()
+		end)
+		table.insert(state.fakeItemPromptConns, conn)
+	end
+
 	function fns.spawnFakeItem(itemOpt)
 		local root = lp.Character and lp.Character:FindFirstChild("HumanoidRootPart")
 		if not root then
-			return
+			return nil
 		end
 		local opt = itemOpt or state.pickedFakeItem
 		if not opt or not opt.source then
-			return
+			return nil
 		end
 		local ok, clone = pcall(function()
 			return opt.source:Clone()
 		end)
 		if not ok or not clone then
-			return
+			return nil
 		end
 		clone.Name = "CyanFakeItem_" .. opt.name
 		local spawnCf = root.CFrame * CFrame.new(0, 1.5, -4)
@@ -392,7 +450,20 @@ return function(ctx)
 			clone.Parent = workspace
 			weldModelParts(clone, mainPart)
 		end
+		attachPickupPrompt(clone, opt, mainPart)
 		table.insert(state.spawnedFakeItems, clone)
+		return clone
+	end
+
+	function fns.dropHeldFakeItem()
+		if not state.heldFakeItem then
+			return nil
+		end
+		local itemToDrop = state.heldFakeItem
+		state.heldFakeItem = nil
+		local spawned = fns.spawnFakeItem(itemToDrop)
+		notifyFakeSlotUi()
+		return spawned
 	end
 
 	ctx.actionMap["fun_spin"] = function()
@@ -471,4 +542,6 @@ return function(ctx)
 		fns.spawnFakeItem(state.pickedFakeItem)
 	end
 	ctx.actionMap["fun_clearfakeitems"] = fns.clearFakeItems
+	ctx.actionMap["fun_dropfakeitem"] = fns.dropHeldFakeItem
+	ctx.actionMap["fun_clearfakeslot"] = fns.clearFakeSlot
 end
