@@ -1,5 +1,5 @@
 -- modules/skins.lua
--- Skin presets, Twisted animation packs, Vintage fake skin loader, and Head texture swapper
+-- Skin presets, Twisted animation packs, Vintage fake skin loader, Head texture swapper, Name Changer, and Fake Title Selector
 
 return function(ctx)
 	local ReplicatedStorage = ctx.services.ReplicatedStorage
@@ -11,6 +11,15 @@ return function(ctx)
 	local boxDark = ctx.theme.boxDark
 	local textLight = ctx.theme.textLight
 	local tFast = ctx.theme.tFast
+
+	state.customNameText = state.customNameText or ""
+	state.customUsernameText = state.customUsernameText or ""
+	state.nameOverrideActive = state.nameOverrideActive or false
+	state.titleOpts = state.titleOpts or {}
+	state.pickedTitle = state.pickedTitle or nil
+	state.titleOverrideActive = state.titleOverrideActive or false
+	state.titleDropOpen = state.titleDropOpen or false
+	state.origTitleData = state.origTitleData or nil
 
 	local skins = {
 		{
@@ -90,6 +99,342 @@ return function(ctx)
 	end
 	state.allSkinEntries = allSkinEntries
 
+	-- Name Changer helpers
+	local function getNameTagFrame(char)
+		if not char then
+			return nil
+		end
+		local head = char:FindFirstChild("Head")
+		local candidates = {}
+		if head then
+			table.insert(candidates, head)
+		end
+		table.insert(candidates, char)
+
+		for _, root in ipairs(candidates) do
+			for _, desc in ipairs(root:GetDescendants()) do
+				if desc:IsA("BillboardGui") or desc:IsA("SurfaceGui") then
+					if desc:FindFirstChild("DisplayName", true) or desc:FindFirstChild("UserName", true) or desc:FindFirstChild("Title", true) then
+						return desc
+					end
+				end
+			end
+		end
+		return nil
+	end
+
+	local function restoreNameTagLabel(frame, labelName)
+		if not frame then
+			return
+		end
+		for _, desc in ipairs(frame:GetDescendants()) do
+			if desc:IsA("TextLabel") and desc.Name == labelName then
+				if state.origNameTagTexts and state.origNameTagTexts[desc] ~= nil then
+					desc.Text = state.origNameTagTexts[desc]
+				end
+			end
+		end
+	end
+
+	function fns.applyNameTagOverrides(char)
+		char = char or lp.Character
+		if not char or not state.nameOverrideActive then
+			return
+		end
+		local frame = getNameTagFrame(char)
+		if not frame then
+			return
+		end
+		state.origNameTagTexts = state.origNameTagTexts or {}
+
+		local dispTarget = (type(state.customNameText) == "string" and state.customNameText ~= "") and state.customNameText or nil
+		local userTarget = nil
+		if type(state.customUsernameText) == "string" and state.customUsernameText ~= "" then
+			userTarget = string.sub(state.customUsernameText, 1, 1) == "@" and state.customUsernameText or ("@" .. state.customUsernameText)
+		end
+
+		for _, desc in ipairs(frame:GetDescendants()) do
+			if desc:IsA("TextLabel") then
+				if desc.Name == "DisplayName" and dispTarget then
+					if state.origNameTagTexts[desc] == nil then
+						state.origNameTagTexts[desc] = desc.Text
+					end
+					desc.Text = dispTarget
+				elseif desc.Name == "UserName" and userTarget then
+					if state.origNameTagTexts[desc] == nil then
+						state.origNameTagTexts[desc] = desc.Text
+					end
+					desc.Text = userTarget
+				end
+			end
+		end
+	end
+
+	function fns.restoreNameTagOverrides(char)
+		char = char or lp.Character
+		local frame = getNameTagFrame(char)
+		if frame then
+			restoreNameTagLabel(frame, "DisplayName")
+			restoreNameTagLabel(frame, "UserName")
+		end
+		if state.origNameTagTexts then
+			for lbl, origText in pairs(state.origNameTagTexts) do
+				if lbl and lbl.Parent and lbl:IsA("TextLabel") and lbl.Name ~= "Title" then
+					lbl.Text = origText
+				end
+			end
+		end
+	end
+
+	-- Fake Title Selector helpers (dynamically reads ReplicatedStorage.SharedData.Titles)
+	local function findTitleContainer(char)
+		local frame = getNameTagFrame(char)
+		if not frame then
+			return nil
+		end
+		local tObj = frame:FindFirstChild("Title", true)
+		if tObj and (tObj:IsA("TextLabel") or tObj:IsA("Frame") or tObj:IsA("GuiObject")) then
+			return tObj
+		end
+		return nil
+	end
+
+	local function captureTitleOriginals(titleObj)
+		if not titleObj then
+			return nil
+		end
+		local snap = {
+			titleObj = titleObj,
+			text = titleObj:IsA("TextLabel") and titleObj.Text or nil,
+			textColor = titleObj:IsA("TextLabel") and titleObj.TextColor3 or nil,
+			gradName = nil,
+			gradEnabled = nil,
+			gradColor = nil,
+			gradTransparency = nil,
+			gradRotation = nil,
+			iconObj = nil,
+			iconImage = nil,
+			iconVisible = nil,
+		}
+
+		local existingGrad = titleObj:FindFirstChildOfClass("UIGradient")
+		if existingGrad then
+			snap.gradName = existingGrad.Name
+			snap.gradEnabled = existingGrad.Enabled
+			snap.gradColor = existingGrad.Color
+			snap.gradTransparency = existingGrad.Transparency
+			snap.gradRotation = existingGrad.Rotation
+		end
+
+		local imgChild = titleObj:FindFirstChild("ImageLabel", true)
+		if imgChild and (imgChild:IsA("ImageLabel") or imgChild:IsA("ImageButton")) then
+			snap.iconObj = imgChild
+			snap.iconImage = imgChild.Image
+			snap.iconVisible = imgChild.Visible
+		end
+
+		return snap
+	end
+
+	local function applyGradientPresetToTitle(titleObj, presetName)
+		if not titleObj or type(presetName) ~= "string" or presetName == "" then
+			return
+		end
+		local templateGrad = titleObj:FindFirstChild(presetName, true)
+		if templateGrad and templateGrad:IsA("UIGradient") then
+			for _, ch in ipairs(titleObj:GetChildren()) do
+				if ch:IsA("UIGradient") and ch ~= templateGrad then
+					ch.Enabled = false
+				end
+			end
+			templateGrad.Enabled = true
+			return
+		end
+
+		local curGrad = titleObj:FindFirstChildOfClass("UIGradient")
+		if not curGrad then
+			curGrad = Instance.new("UIGradient")
+			curGrad.Name = presetName
+			curGrad.Parent = titleObj
+		end
+		curGrad.Enabled = true
+
+		local lower = string.lower(presetName)
+		if lower == "bronze" then
+			curGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(185, 118, 72)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(228, 166, 118)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(132, 78, 42)),
+			})
+		elseif lower == "silver" then
+			curGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(175, 185, 198)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(242, 246, 252)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(132, 142, 156)),
+			})
+		elseif lower == "gold" then
+			curGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(218, 165, 32)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 232, 125)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(184, 134, 11)),
+			})
+		elseif lower == "iridescent" or lower == "iridescent2" then
+			curGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(140, 255, 245)),
+				ColorSequenceKeypoint.new(0.35, Color3.fromRGB(195, 155, 255)),
+				ColorSequenceKeypoint.new(0.7, Color3.fromRGB(255, 165, 225)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(145, 255, 210)),
+			})
+		elseif lower == "rainbow" then
+			curGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 85, 85)),
+				ColorSequenceKeypoint.new(0.2, Color3.fromRGB(255, 210, 85)),
+				ColorSequenceKeypoint.new(0.4, Color3.fromRGB(105, 255, 125)),
+				ColorSequenceKeypoint.new(0.6, Color3.fromRGB(85, 215, 255)),
+				ColorSequenceKeypoint.new(0.8, Color3.fromRGB(165, 115, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 105, 200)),
+			})
+		elseif lower == "onyx" then
+			curGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(70, 75, 88)),
+				ColorSequenceKeypoint.new(0.5, Color3.fromRGB(145, 155, 175)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(35, 38, 46)),
+			})
+		elseif lower == "normal" then
+			curGrad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
+		end
+	end
+
+	function fns.getTitleOptions()
+		local results = {}
+		local sharedData = ReplicatedStorage:FindFirstChild("SharedData")
+		local titlesMod = sharedData and sharedData:FindFirstChild("Titles")
+		if not titlesMod or not titlesMod:IsA("ModuleScript") then
+			return results
+		end
+
+		local ok, data = pcall(require, titlesMod)
+		if not ok or type(data) ~= "table" then
+			return results
+		end
+
+		for key, entry in pairs(data) do
+			if type(entry) == "table" then
+				local label = (type(entry.DisplayName) == "string" and entry.DisplayName ~= "") and entry.DisplayName or tostring(key)
+				local gradName = entry.TextGradient or entry.UIGradient or "Normal"
+				local imgId = entry.Icon or entry.Image
+				if type(imgId) ~= "string" or imgId == "" or imgId == "rbxassetid://0" then
+					imgId = nil
+				end
+				table.insert(results, {
+					id = tostring(key),
+					name = label,
+					gradient = tostring(gradName),
+					image = imgId,
+				})
+			end
+		end
+
+		table.sort(results, function(a, b)
+			return string.lower(a.name) < string.lower(b.name)
+		end)
+		return results
+	end
+
+	function fns.applyFakeTitle(titleEntry, char)
+		char = char or lp.Character
+		local chosen = titleEntry or state.pickedTitle
+		if not char or not chosen then
+			return false
+		end
+
+		local titleObj = findTitleContainer(char)
+		if not titleObj then
+			return false
+		end
+
+		if not state.origTitleData or state.origTitleData.titleObj ~= titleObj then
+			state.origTitleData = captureTitleOriginals(titleObj)
+		end
+
+		state.pickedTitle = chosen
+		state.titleOverrideActive = true
+
+		if titleObj:IsA("TextLabel") then
+			titleObj.Text = chosen.name
+		else
+			local innerLbl = titleObj:FindFirstChildWhichIsA("TextLabel", true)
+			if innerLbl then
+				innerLbl.Text = chosen.name
+			end
+		end
+
+		applyGradientPresetToTitle(titleObj, chosen.gradient)
+
+		local imgObj = (state.origTitleData and state.origTitleData.iconObj) or titleObj:FindFirstChild("ImageLabel", true)
+		if imgObj and (imgObj:IsA("ImageLabel") or imgObj:IsA("ImageButton")) then
+			if chosen.image then
+				imgObj.Image = chosen.image
+				imgObj.Visible = true
+			else
+				imgObj.Image = ""
+				imgObj.Visible = false
+			end
+		end
+
+		if state.uiHooks.syncTitleUi then
+			state.uiHooks.syncTitleUi()
+		end
+		return true
+	end
+
+	function fns.restoreFakeTitle(char)
+		state.titleOverrideActive = false
+		local snap = state.origTitleData
+		local titleObj = (snap and snap.titleObj and snap.titleObj.Parent) and snap.titleObj or findTitleContainer(char or lp.Character)
+
+		if snap and titleObj then
+			if titleObj:IsA("TextLabel") and snap.text ~= nil then
+				titleObj.Text = snap.text
+				if snap.textColor then
+					titleObj.TextColor3 = snap.textColor
+				end
+			end
+			for _, ch in ipairs(titleObj:GetChildren()) do
+				if ch:IsA("UIGradient") then
+					if snap.gradName and ch.Name == snap.gradName then
+						ch.Enabled = snap.gradEnabled ~= false
+						if snap.gradColor then
+							ch.Color = snap.gradColor
+						end
+						if snap.gradTransparency then
+							ch.Transparency = snap.gradTransparency
+						end
+						if snap.gradRotation then
+							ch.Rotation = snap.gradRotation
+						end
+					elseif ch.Name ~= snap.gradName then
+						ch.Enabled = false
+					end
+				end
+			end
+			if snap.iconObj and snap.iconObj.Parent then
+				if snap.iconImage ~= nil then
+					snap.iconObj.Image = snap.iconImage
+				end
+				if snap.iconVisible ~= nil then
+					snap.iconObj.Visible = snap.iconVisible
+				end
+			end
+		end
+
+		state.origTitleData = nil
+		if state.uiHooks.syncTitleUi then
+			state.uiHooks.syncTitleUi()
+		end
+	end
+
+	-- Existing texture & skin functions
 	function fns.readConfigTextureId(char, texKey)
 		if not char then
 			return nil
