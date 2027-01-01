@@ -3,6 +3,7 @@
 
 return function(ctx)
 	local ReplicatedStorage = ctx.services.ReplicatedStorage
+	local RunService = ctx.services.RunService
 	local TweenService = ctx.services.TweenService
 	local lp = ctx.lp
 	local state = ctx.state
@@ -17,9 +18,8 @@ return function(ctx)
 	state.nameOverrideActive = state.nameOverrideActive or false
 	state.titleOpts = state.titleOpts or {}
 	state.pickedTitle = state.pickedTitle or nil
-	state.titleOverrideActive = state.titleOverrideActive or false
 	state.titleDropOpen = state.titleDropOpen or false
-	state.origTitleData = state.origTitleData or nil
+	state.forcedTitleEntry = state.forcedTitleEntry or nil
 
 	local skins = {
 		{
@@ -186,68 +186,55 @@ return function(ctx)
 		end
 	end
 
-	-- Fake Title Selector helpers (dynamically reads ReplicatedStorage.SharedData.Titles)
-	local function findTitleContainer(char)
+	-- Fake Title Changer helpers (reads ReplicatedStorage.SharedData.Titles)
+	local function findTitleObjects(char)
+		local results = {}
 		local frame = getNameTagFrame(char)
-		if not frame then
-			return nil
+		if frame then
+			for _, desc in ipairs(frame:GetDescendants()) do
+				if desc.Name == "Title" and (desc:IsA("TextLabel") or desc:IsA("Frame") or desc:IsA("GuiObject")) then
+					table.insert(results, desc)
+				end
+			end
 		end
-		local tObj = frame:FindFirstChild("Title", true)
-		if tObj and (tObj:IsA("TextLabel") or tObj:IsA("Frame") or tObj:IsA("GuiObject")) then
-			return tObj
+		if #results == 0 and char then
+			for _, desc in ipairs(char:GetDescendants()) do
+				if desc.Name == "Title" and (desc:IsA("TextLabel") or desc:IsA("Frame") or desc:IsA("GuiObject")) then
+					table.insert(results, desc)
+				end
+			end
 		end
-		return nil
-	end
-
-	local function captureTitleOriginals(titleObj)
-		if not titleObj then
-			return nil
-		end
-		local snap = {
-			titleObj = titleObj,
-			text = titleObj:IsA("TextLabel") and titleObj.Text or nil,
-			textColor = titleObj:IsA("TextLabel") and titleObj.TextColor3 or nil,
-			gradName = nil,
-			gradEnabled = nil,
-			gradColor = nil,
-			gradTransparency = nil,
-			gradRotation = nil,
-			iconObj = nil,
-			iconImage = nil,
-			iconVisible = nil,
-		}
-
-		local existingGrad = titleObj:FindFirstChildOfClass("UIGradient")
-		if existingGrad then
-			snap.gradName = existingGrad.Name
-			snap.gradEnabled = existingGrad.Enabled
-			snap.gradColor = existingGrad.Color
-			snap.gradTransparency = existingGrad.Transparency
-			snap.gradRotation = existingGrad.Rotation
-		end
-
-		local imgChild = titleObj:FindFirstChild("ImageLabel", true)
-		if imgChild and (imgChild:IsA("ImageLabel") or imgChild:IsA("ImageButton")) then
-			snap.iconObj = imgChild
-			snap.iconImage = imgChild.Image
-			snap.iconVisible = imgChild.Visible
-		end
-
-		return snap
+		return results
 	end
 
 	local function applyGradientPresetToTitle(titleObj, presetName)
 		if not titleObj or type(presetName) ~= "string" or presetName == "" then
 			return
 		end
-		local templateGrad = titleObj:FindFirstChild(presetName, true)
-		if templateGrad and templateGrad:IsA("UIGradient") then
+
+		-- Check direct child presets first (avoid DEPRECATED folder)
+		local matchedDirect = nil
+		for _, ch in ipairs(titleObj:GetChildren()) do
+			if ch:IsA("UIGradient") and string.lower(ch.Name) == string.lower(presetName) then
+				matchedDirect = ch
+				break
+			end
+		end
+
+		if matchedDirect then
 			for _, ch in ipairs(titleObj:GetChildren()) do
-				if ch:IsA("UIGradient") and ch ~= templateGrad then
-					ch.Enabled = false
+				if ch:IsA("UIGradient") then
+					ch.Enabled = (ch == matchedDirect)
 				end
 			end
-			templateGrad.Enabled = true
+			local shineObj = titleObj:FindFirstChild("Shine")
+			if shineObj then
+				local shineGrad = shineObj:FindFirstChildOfClass("UIGradient")
+				if shineGrad then
+					shineGrad.Color = matchedDirect.Color
+					shineGrad.Enabled = matchedDirect.Enabled
+				end
+			end
 			return
 		end
 
@@ -341,25 +328,10 @@ return function(ctx)
 		return results
 	end
 
-	function fns.applyFakeTitle(titleEntry, char)
-		char = char or lp.Character
-		local chosen = titleEntry or state.pickedTitle
-		if not char or not chosen then
-			return false
+	local function writeTitleToObject(titleObj, chosen)
+		if not titleObj or not titleObj.Parent or not chosen then
+			return
 		end
-
-		local titleObj = findTitleContainer(char)
-		if not titleObj then
-			return false
-		end
-
-		if not state.origTitleData or state.origTitleData.titleObj ~= titleObj then
-			state.origTitleData = captureTitleOriginals(titleObj)
-		end
-
-		state.pickedTitle = chosen
-		state.titleOverrideActive = true
-
 		if titleObj:IsA("TextLabel") then
 			titleObj.Text = chosen.name
 		else
@@ -369,9 +341,14 @@ return function(ctx)
 			end
 		end
 
+		local shineObj = titleObj:FindFirstChild("Shine")
+		if shineObj and shineObj:IsA("TextLabel") then
+			shineObj.Text = chosen.name
+		end
+
 		applyGradientPresetToTitle(titleObj, chosen.gradient)
 
-		local imgObj = (state.origTitleData and state.origTitleData.iconObj) or titleObj:FindFirstChild("ImageLabel", true)
+		local imgObj = titleObj:FindFirstChild("ImageLabel")
 		if imgObj and (imgObj:IsA("ImageLabel") or imgObj:IsA("ImageButton")) then
 			if chosen.image then
 				imgObj.Image = chosen.image
@@ -381,56 +358,49 @@ return function(ctx)
 				imgObj.Visible = false
 			end
 		end
+	end
 
-		if state.uiHooks.syncTitleUi then
-			state.uiHooks.syncTitleUi()
+	local function ensureTitleEnforcer()
+		if state.titleEnforcerConn then
+			return
+		end
+		state.titleEnforcerConn = RunService.RenderStepped:Connect(function()
+			if state.destroyed or not state.forcedTitleEntry then
+				return
+			end
+			local objs = findTitleObjects(lp.Character)
+			for _, obj in ipairs(objs) do
+				writeTitleToObject(obj, state.forcedTitleEntry)
+			end
+		end)
+	end
+
+	function fns.applyFakeTitle(titleEntry, char)
+		char = char or lp.Character
+		local chosen = titleEntry or state.pickedTitle
+		if not char or not chosen then
+			return false
+		end
+
+		state.pickedTitle = chosen
+		state.forcedTitleEntry = chosen
+		ensureTitleEnforcer()
+
+		local objs = findTitleObjects(char)
+		if #objs == 0 then
+			return false
+		end
+		for _, obj in ipairs(objs) do
+			writeTitleToObject(obj, chosen)
 		end
 		return true
 	end
 
-	function fns.restoreFakeTitle(char)
-		state.titleOverrideActive = false
-		local snap = state.origTitleData
-		local titleObj = (snap and snap.titleObj and snap.titleObj.Parent) and snap.titleObj or findTitleContainer(char or lp.Character)
-
-		if snap and titleObj then
-			if titleObj:IsA("TextLabel") and snap.text ~= nil then
-				titleObj.Text = snap.text
-				if snap.textColor then
-					titleObj.TextColor3 = snap.textColor
-				end
-			end
-			for _, ch in ipairs(titleObj:GetChildren()) do
-				if ch:IsA("UIGradient") then
-					if snap.gradName and ch.Name == snap.gradName then
-						ch.Enabled = snap.gradEnabled ~= false
-						if snap.gradColor then
-							ch.Color = snap.gradColor
-						end
-						if snap.gradTransparency then
-							ch.Transparency = snap.gradTransparency
-						end
-						if snap.gradRotation then
-							ch.Rotation = snap.gradRotation
-						end
-					elseif ch.Name ~= snap.gradName then
-						ch.Enabled = false
-					end
-				end
-			end
-			if snap.iconObj and snap.iconObj.Parent then
-				if snap.iconImage ~= nil then
-					snap.iconObj.Image = snap.iconImage
-				end
-				if snap.iconVisible ~= nil then
-					snap.iconObj.Visible = snap.iconVisible
-				end
-			end
-		end
-
-		state.origTitleData = nil
-		if state.uiHooks.syncTitleUi then
-			state.uiHooks.syncTitleUi()
+	function fns.clearFakeTitleEnforcer()
+		state.forcedTitleEntry = nil
+		if state.titleEnforcerConn then
+			state.titleEnforcerConn:Disconnect()
+			state.titleEnforcerConn = nil
 		end
 	end
 
