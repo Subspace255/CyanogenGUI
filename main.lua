@@ -1,5 +1,5 @@
 -- modules/main.lua
--- Speed, JumpPower, Travel Boost, 2022 Materials, FOV, Fullbright, Auto GTE, Machine/Item TP, and ESPs
+-- Speed, JumpPower, Finish Meter Mastery (TP Walk), 2022 Materials, FOV, Fullbright, Auto GTE, Machine/Item TP, and ESPs
 
 return function(ctx)
 	local MaterialService = ctx.services.MaterialService
@@ -14,8 +14,9 @@ return function(ctx)
 	local origFov = ctx.origFov
 
 	state.travelBoostEnabled = state.travelBoostEnabled or false
-	state.travelBoostSpeed = state.travelBoostSpeed or 140
+	state.travelBoostSpeed = state.travelBoostSpeed or 5000
 	local travelBoostConn = nil
+	local lastTpWalkTick = 0
 
 	function fns.setNo2022Materials(active)
 		state.no2022MaterialsEnabled = active
@@ -60,10 +61,10 @@ return function(ctx)
 		state.lastAppliedWalkSpeed = nil
 	end
 
-	function fns.setTravelBoost(active, speedVal)
+	function fns.setTravelBoost(active, stepVal)
 		state.travelBoostEnabled = active == true
-		if speedVal ~= nil then
-			state.travelBoostSpeed = tonumber(speedVal) or state.travelBoostSpeed
+		if stepVal ~= nil then
+			state.travelBoostSpeed = tonumber(stepVal) or state.travelBoostSpeed
 		end
 
 		if travelBoostConn then
@@ -83,6 +84,11 @@ return function(ctx)
 			if state.destroyed or not state.travelBoostEnabled then
 				return
 			end
+			local now = os.clock()
+			if now - lastTpWalkTick < 0.05 then
+				return
+			end
+
 			local char = lp.Character
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -90,14 +96,21 @@ return function(ctx)
 				return
 			end
 
-			hum.WalkSpeed = state.travelBoostSpeed
-			if hum.MoveDirection.Magnitude > 0.05 then
-				local flatDir = Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z).Unit
-				root.AssemblyLinearVelocity = Vector3.new(
-					flatDir.X * state.travelBoostSpeed,
-					root.AssemblyLinearVelocity.Y,
-					flatDir.Z * state.travelBoostSpeed
-				)
+			local moveDir = hum.MoveDirection
+			if moveDir.Magnitude < 0.05 then
+				local cam = workspace.CurrentCamera
+				if cam then
+					local look = cam.CFrame.LookVector
+					moveDir = Vector3.new(look.X, 0, look.Z)
+				end
+			end
+
+			if moveDir.Magnitude > 0.05 then
+				local flatDir = Vector3.new(moveDir.X, 0, moveDir.Z).Unit
+				local stepDist = tonumber(state.travelBoostSpeed) or 5000
+				lastTpWalkTick = now
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.CFrame = root.CFrame + (flatDir * stepDist)
 			end
 		end)
 	end
