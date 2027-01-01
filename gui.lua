@@ -537,7 +537,7 @@ return function(ctx)
 	do
 		local _, mainList = makeSectionBox(mainPage, "Main", 10, 10, colW, secH)
 		local _, guideInner = makeSectionBox(mainPage, "Guide", 20 + colW, 10, colW, secH)
-		makeGuide(guideInner, "-- Lobby & In-Game --\nSet Speed & Add Walkspeed\nrestore cleanly when off.\nJumpPower is 0 when off.\nFinish Meter Mastery boosts\nmovement speed & velocity.\n\n-- No 2022 Materials --\nTurns off Use2022Materials.\n\n-- In-Game --\nAuto GTE, Machine TP,\nFloor Item TP, and ESPs.")
+		makeGuide(guideInner, "-- Lobby & In-Game --\nSet Speed & Add Walkspeed\nrestore cleanly when off.\nJumpPower is 0 when off.\n\n-- No 2022 Materials --\nTurns off Use2022Materials.\n\n-- In-Game --\nAuto GTE, Machine TP,\nFloor Item TP, and ESPs.")
 
 		local mainRows = {}
 		local function addMainRow(inst, height, mode)
@@ -569,23 +569,6 @@ return function(ctx)
 			end
 		end)
 		addMainRow(sAddSpeed, sAddSpeedH, "any")
-
-		local bMastery, bMasteryH = makeToggleBtn(mainList, "Finish Meter Mastery", 0, "travelboost", function()
-			return state.travelBoostEnabled == true
-		end, function()
-			if fns.setTravelBoost then
-				fns.setTravelBoost(not state.travelBoostEnabled)
-			end
-		end)
-		addMainRow(bMastery, bMasteryH, "any")
-
-		local sMasterySpeed, sMasterySpeedH = makeSlider(mainList, "Mastery Boost Speed", 40, 300, state.travelBoostSpeed or 140, 0, function(v)
-			state.travelBoostSpeed = v
-			if state.travelBoostEnabled and fns.setTravelBoost then
-				fns.setTravelBoost(true, v)
-			end
-		end)
-		addMainRow(sMasterySpeed, sMasterySpeedH, "any")
 
 		local bJump, bJumpH = makeToggleBtn(mainList, "JumpPower Changer", 0, "jumppower", function()
 			return state.jumpPowerEnabled
@@ -843,7 +826,7 @@ return function(ctx)
 	do
 		local _, funList = makeSectionBox(funPage, "Fun", 10, 10, colW, secH)
 		local _, guideInner = makeSectionBox(funPage, "Guide", 20 + colW, 10, colW, secH)
-		makeGuide(guideInner, "-- Fun Options --\nSpin, Trip, Backflip,\nReset Character.\n\n-- Name Changer --\nEdit DisplayName and\nUserName on your NameTag\nwith restore support.\n\n-- In-Game Slot Overrider --\nSlot1, Slot2, or Slot3 in\nCharacter.Inventory.\n\n-- Fake Items --\nCollidable & unanchored.")
+		makeGuide(guideInner, "-- Fun Options --\nSpin, Trip, Backflip,\nReset Character.\n\n-- Name Changer --\nEdit DisplayName and\nUserName on your NameTag\nwith restore support.\n\n-- Glisten Dialogue --\nLocal preview for\nGlistenMonster lines.\nSeparate multiple lines\nwith | or new lines.\n\n-- In-Game Slot Overrider --\nSlot1, Slot2, or Slot3 in\nCharacter.Inventory.\n\n-- Fake Items --\nCollidable & unanchored.")
 
 		local funRows = {}
 		local function addFunRow(inst, height, mode)
@@ -883,6 +866,45 @@ return function(ctx)
 			fns.doKillSelf(lp.Character)
 		end)
 		addFunRow(bKill, bKillH, "any")
+
+		local glHdr, glHdrH = makeMiniHdr(funList, "Glisten Dialogue (Local)", 0)
+		addFunRow(glHdr, glHdrH, "any")
+
+		local glInput, glInputH = makeInputBox(funList, "Line 1 | Line 2...", 0, function(txt)
+			state.glistenDialogueText = txt
+		end)
+		addFunRow(glInput, glInputH, "any")
+
+		local sGlWait, sGlWaitH = makeSlider(funList, "Line Wait (sec)", 0, 10, state.glistenDialogueWait or 2, 0, function(v)
+			state.glistenDialogueWait = v
+		end)
+		addFunRow(sGlWait, sGlWaitH, "any")
+
+		local sGlDur, sGlDurH = makeSlider(funList, "Show Duration (sec)", 1, 15, state.glistenDialogueDuration or 5, 0, function(v)
+			state.glistenDialogueDuration = v
+		end)
+		addFunRow(sGlDur, sGlDurH, "any")
+
+		local sendGlBtn = Instance.new("TextButton")
+		sendGlBtn.Size = UDim2.new(1, -12, 0, 28)
+		sendGlBtn.Position = UDim2.fromOffset(6, 0)
+		sendGlBtn.BackgroundColor3 = cyan
+		sendGlBtn.BackgroundTransparency = 0.15
+		sendGlBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+		sendGlBtn.Font = Enum.Font.Code
+		sendGlBtn.TextSize = 12
+		sendGlBtn.Text = "Send Glisten Dialogue"
+		sendGlBtn.BorderSizePixel = 0
+		sendGlBtn.AutoButtonColor = false
+		sendGlBtn.Parent = funList
+		bindPressBounce(sendGlBtn, nil)
+		state.refreshes.glisten_send = function()
+			sendGlBtn.Text = state.glistenDialogueRunning and "Sending Dialogue..." or "Send Glisten Dialogue"
+		end
+		sendGlBtn.MouseButton1Click:Connect(function()
+			fns.sendGlistenDialogueSequence(state.glistenDialogueText, state.glistenDialogueWait, state.glistenDialogueDuration)
+		end)
+		addFunRow(sendGlBtn, 34, "any")
 
 		local nameHdr, nameHdrH = makeMiniHdr(funList, "Name Changer", 0)
 		addFunRow(nameHdr, nameHdrH, "any")
@@ -1945,7 +1967,6 @@ return function(ctx)
 
 		local bindEntries = {
 			{ "main_setspeed", "Main: Set Speed", "any" },
-			{ "main_travelboost", "Main: Finish Meter Mastery", "any" },
 			{ "main_jumppower", "Main: JumpPower", "any" },
 			{ "main_no2022mat", "Main: Disable 2022 Materials", "any" },
 			{ "main_fov", "Main: FOV Changer", "any" },
@@ -1960,6 +1981,7 @@ return function(ctx)
 			{ "fun_trip", "Fun: Trip", "any" },
 			{ "fun_backflip", "Fun: Backflip", "any" },
 			{ "fun_killself", "Fun: Reset Character", "any" },
+			{ "fun_glistendialogue", "Fun: Send Glisten Dialogue", "any" },
 			{ "fun_namechanger", "Fun: Name Changer", "any" },
 			{ "fun_overrideslot", "Fun: Override Slot", "ingame" },
 			{ "fun_restoreslot", "Fun: Restore Slot", "ingame" },
@@ -2218,9 +2240,6 @@ return function(ctx)
 			return
 		end
 		state.destroyed = true
-		if fns.setTravelBoost then
-			fns.setTravelBoost(false)
-		end
 		fns.restoreNameTagOverrides(lp.Character)
 		fns.restoreAllSlotOverrides()
 		if state.no2022MaterialsEnabled then
