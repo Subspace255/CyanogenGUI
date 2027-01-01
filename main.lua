@@ -1,5 +1,5 @@
 -- modules/main.lua
--- Speed, JumpPower, Finish Meter Mastery (TP Walk), 2022 Materials, FOV, Fullbright, Auto GTE, Machine/Item TP, and ESPs
+-- Speed, JumpPower, Finish Meter Mastery (TP Walk), 2022 Materials, FOV, Fullbright, Auto GTE, Machine/Item TP, Monster Box, and ESPs
 
 return function(ctx)
 	local MaterialService = ctx.services.MaterialService
@@ -15,6 +15,9 @@ return function(ctx)
 
 	state.travelBoostEnabled = state.travelBoostEnabled or false
 	state.travelBoostSpeed = state.travelBoostSpeed or 5000
+	state.monsterHitboxEnabled = state.monsterHitboxEnabled or false
+	state.monsterHitboxSize = state.monsterHitboxSize or 20
+	state.monsterHitboxParts = state.monsterHitboxParts or {}
 	local travelBoostConn = nil
 	local lastTpWalkTick = 0
 
@@ -127,6 +130,90 @@ return function(ctx)
 			for k, v in pairs(origLighting) do
 				ctx.services.Lighting[k] = v
 			end
+		end
+	end
+
+	local function clearMonsterHitboxes()
+		for key, part in pairs(state.monsterHitboxParts) do
+			if part and part.Parent then
+				part:Destroy()
+			end
+			state.monsterHitboxParts[key] = nil
+		end
+	end
+
+	function fns.updateMonsterHitboxes()
+		if not fns.isInGame() or not state.monsterHitboxEnabled then
+			clearMonsterHitboxes()
+			return
+		end
+
+		local floorObj = fns.getFloorFolder()
+		local monstersFolder = floorObj and floorObj:FindFirstChild("Monsters")
+		if not monstersFolder then
+			clearMonsterHitboxes()
+			return
+		end
+
+		local activeKeys = {}
+		local sz = tonumber(state.monsterHitboxSize) or 20
+		local vecSize = Vector3.new(sz, sz, sz)
+
+		for _, m in ipairs(monstersFolder:GetChildren()) do
+			local hrp = m:FindFirstChild("HumanoidRootPart", true)
+			if hrp and hrp:IsA("BasePart") then
+				local key = m:GetDebugId()
+				activeKeys[key] = true
+
+				local hb = state.monsterHitboxParts[key]
+				if not hb or not hb.Parent or hb.Parent ~= m then
+					if hb and hb.Parent then
+						hb:Destroy()
+					end
+					hb = Instance.new("Part")
+					hb.Name = "CyanMonsterBox"
+					hb.Shape = Enum.PartType.Block
+					hb.Material = Enum.Material.SmoothPlastic
+					hb.Transparency = 1
+					hb.CanCollide = true
+					hb.CanTouch = true
+					hb.CanQuery = true
+					hb.Anchored = false
+					hb.Massless = true
+					hb.CFrame = hrp.CFrame
+					hb.Parent = m
+
+					local weld = Instance.new("WeldConstraint")
+					weld.Name = "CyanMonsterWeld"
+					weld.Part0 = hrp
+					weld.Part1 = hb
+					weld.Parent = hb
+
+					state.monsterHitboxParts[key] = hb
+				end
+
+				hb.Size = vecSize
+				hb.Transparency = 1
+				hb.CanCollide = true
+				hb.Anchored = false
+			end
+		end
+
+		for key, hb in pairs(state.monsterHitboxParts) do
+			if not activeKeys[key] then
+				if hb and hb.Parent then
+					hb:Destroy()
+				end
+				state.monsterHitboxParts[key] = nil
+			end
+		end
+	end
+
+	function fns.setMonsterHitboxEnabled(active)
+		state.monsterHitboxEnabled = active == true
+		fns.updateMonsterHitboxes()
+		if state.refreshes.monster_hitbox then
+			state.refreshes.monster_hitbox()
 		end
 	end
 
@@ -330,6 +417,7 @@ return function(ctx)
 		fns.clearEspByTag("mach")
 		fns.clearEspByTag("twst")
 		fns.clearEspByTag("item")
+		clearMonsterHitboxes()
 	end
 
 	local function lookupModuleData(folderName, targetName)
@@ -498,6 +586,7 @@ return function(ctx)
 			fns.clearAllEsps()
 			return
 		end
+		fns.updateMonsterHitboxes()
 		local floorObj = fns.getFloorFolder()
 		fns.clearEspByTag("mach")
 		if state.machineEspEnabled and floorObj and floorObj:FindFirstChild("Generators") then
@@ -614,5 +703,8 @@ return function(ctx)
 		if state.refreshes.item_esp then
 			state.refreshes.item_esp()
 		end
+	end
+	ctx.actionMap["main_monsterhitbox"] = function()
+		fns.setMonsterHitboxEnabled(not state.monsterHitboxEnabled)
 	end
 end
