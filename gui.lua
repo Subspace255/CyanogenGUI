@@ -614,13 +614,6 @@ return function(ctx)
 		end)
 		addMainRow(bFb, bFbH, "any")
 
-		local bOverheadPart, bOverheadPartH = makeToggleBtn(mainList, "10-Stud PrimaryPart", 0, "overhead_primary", function()
-			return state.overheadPrimaryEnabled
-		end, function()
-			fns.setOverheadPrimaryPart(not state.overheadPrimaryEnabled, lp.Character)
-		end)
-		addMainRow(bOverheadPart, bOverheadPartH, "any")
-
 		local igHdr, igHdrH = makeMiniHdr(extraMainList, "In-Game", 4)
 		addMainRow(igHdr, igHdrH, "ingame")
 
@@ -2705,7 +2698,6 @@ return function(ctx)
 			return
 		end
 		state.destroyed = true
-		fns.setOverheadPrimaryPart(false, lp.Character)
 		fns.clearFakeTitleEnforcer()
 		fns.restoreNameTagOverrides(lp.Character)
 		fns.restoreAllSlotOverrides()
