@@ -1,5 +1,5 @@
 -- modules/skins.lua
--- Skin presets, Twisted animation packs, Vintage fake skin loader, Head texture swapper, Name Changer, and Fake Title Selector
+-- Skin presets, Twisted animation packs, Vintage fake skin loader, Head texture swapper, Name Changer, Fake Vote, and Overhead PrimaryPart test
 
 return function(ctx)
 	local ReplicatedStorage = ctx.services.ReplicatedStorage
@@ -20,6 +20,175 @@ return function(ctx)
 	state.pickedTitle = state.pickedTitle or nil
 	state.titleDropOpen = state.titleDropOpen or false
 	state.forcedTitleEntry = state.forcedTitleEntry or nil
+
+	-- Fake Vote state
+	state.voteChoices = {
+		"Dessa",
+		"Dioda",
+		"Sprout",
+		"Vee",
+		"Pebble",
+		"Bobette",
+		"Gourdy",
+		"Astro",
+		"Bassie",
+		"Shelly",
+	}
+	state.pickedVoteChar = state.pickedVoteChar or state.voteChoices[1]
+	state.voteDropOpen = state.voteDropOpen or false
+	state.fakeVoteCounts = state.fakeVoteCounts or {}
+
+	-- Overhead PrimaryPart test state
+	state.overheadPrimaryEnabled = state.overheadPrimaryEnabled or false
+	state.overheadPart = state.overheadPart or nil
+	state.origPrimaryPart = state.origPrimaryPart or nil
+	state.overheadConn = state.overheadConn or nil
+
+	local function findVoteRemote()
+		for _, inst in ipairs(ReplicatedStorage:GetDescendants()) do
+			if inst:IsA("RemoteFunction") then
+				local low = string.lower(inst.Name)
+				if string.find(low, "vote", 1, true) then
+					return inst
+				end
+			end
+		end
+		return nil
+	end
+
+	local function bumpVisualVoteUi(characterName)
+		state.fakeVoteCounts[characterName] = (state.fakeVoteCounts[characterName] or 0) + 1
+		local pg = lp:FindFirstChildOfClass("PlayerGui")
+		if not pg then
+			return
+		end
+		for _, guiObj in ipairs(pg:GetDescendants()) do
+			if guiObj:IsA("TextLabel") or guiObj:IsA("TextButton") then
+				local txt = guiObj.Text or ""
+				if string.find(string.lower(txt), string.lower(characterName), 1, true) then
+					local numStr = string.match(txt, "(%d+)%s*$")
+					if numStr then
+						local nextNum = (tonumber(numStr) or 0) + 1
+						guiObj.Text = string.gsub(txt, "(%d+)%s*$", tostring(nextNum), 1)
+					end
+				end
+			end
+		end
+	end
+
+	function fns.triggerFakeVote(characterName)
+		local target = characterName or state.pickedVoteChar
+		if type(target) ~= "string" or target == "" then
+			return false
+		end
+		state.pickedVoteChar = target
+
+		local voteEvent = findVoteRemote()
+		if voteEvent and voteEvent:IsA("RemoteFunction") then
+			local function vote(character)
+				local success, err = pcall(function()
+					voteEvent:InvokeServer(character)
+				end)
+				if not success then
+					warn("Vote failed:", err)
+				end
+				return success
+			end
+			vote(target)
+		end
+
+		bumpVisualVoteUi(target)
+		return true
+	end
+
+	-- 10-stud invisible PrimaryPart test helpers
+	local function destroyOverheadPart()
+		if state.overheadConn then
+			state.overheadConn:Disconnect()
+			state.overheadConn = nil
+		end
+		if state.overheadPart and state.overheadPart.Parent then
+			state.overheadPart:Destroy()
+		end
+		state.overheadPart = nil
+	end
+
+	function fns.setOverheadPrimaryPart(enabled, char)
+		char = char or lp.Character
+		state.overheadPrimaryEnabled = enabled == true
+
+		if not state.overheadPrimaryEnabled then
+			if char and state.origPrimaryPart and state.origPrimaryPart.Parent then
+				pcall(function()
+					char.PrimaryPart = state.origPrimaryPart
+				end)
+			end
+			state.origPrimaryPart = nil
+			destroyOverheadPart()
+			return
+		end
+
+		if not char then
+			return
+		end
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		if not hrp or not hrp:IsA("BasePart") then
+			return
+		end
+
+		if not state.origPrimaryPart and char.PrimaryPart and char.PrimaryPart ~= state.overheadPart then
+			state.origPrimaryPart = char.PrimaryPart
+		end
+
+		destroyOverheadPart()
+
+		local part = Instance.new("Part")
+		part.Name = "CyanogenOverheadPrimary"
+		part.Size = Vector3.new(2, 2, 2)
+		part.Transparency = 1
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.Massless = true
+		part.Anchored = false
+		part.CFrame = hrp.CFrame * CFrame.new(0, 10, 0)
+		part.Parent = char
+
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = hrp
+		weld.Part1 = part
+		weld.Parent = part
+
+		state.overheadPart = part
+		pcall(function()
+			char.PrimaryPart = part
+		end)
+
+		state.overheadConn = RunService.Heartbeat:Connect(function()
+			if state.destroyed or not state.overheadPrimaryEnabled then
+				return
+			end
+			local curChar = lp.Character
+			local curHrp = curChar and curChar:FindFirstChild("HumanoidRootPart")
+			if curChar and curHrp and state.overheadPart and state.overheadPart.Parent then
+				if curChar.PrimaryPart ~= state.overheadPart then
+					pcall(function()
+						curChar.PrimaryPart = state.overheadPart
+					end)
+				end
+			end
+		end)
+	end
+
+	lp.CharacterAdded:Connect(function(newChar)
+		if state.overheadPrimaryEnabled then
+			task.defer(function()
+				if not state.destroyed and state.overheadPrimaryEnabled then
+					fns.setOverheadPrimaryPart(true, newChar)
+				end
+			end)
+		end
+	end)
 
 	local skins = {
 		{
@@ -604,7 +773,7 @@ return function(ctx)
 				if type(texId) == "string" and texId ~= "" then
 					d.TextureID = texId
 				end
-			elseif (d:IsA("Decal") or d:IsA("Texture")) and (d.Name == "NormalTexture" or d:IsA("Texture")) and (d.Name == "NormalTexture" or d.Name == "BlinkTexture" or d.Name == "HurtTexture") then
+			elseif (d:IsA("Decal") or d:IsA("Texture")) and (d.Name == "NormalTexture" or d.Name == "BlinkTexture" or d.Name == "HurtTexture") then
 				local texId = data[d.Name] or (isOn and fallbackTex) or (not isOn and state.origs["tx_" .. d:GetDebugId()])
 				if type(texId) == "string" and texId ~= "" then
 					d.Texture = texId
