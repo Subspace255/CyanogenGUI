@@ -18,8 +18,11 @@ return function(ctx)
 	state.monsterHitboxEnabled = state.monsterHitboxEnabled or false
 	state.monsterHitboxSize = state.monsterHitboxSize or 20
 	state.monsterHitboxParts = state.monsterHitboxParts or {}
+
 	local travelBoostConn = nil
+	local monsterHitboxConn = nil
 	local lastTpWalkTick = 0
+	local lastHitboxSize = nil
 
 	function fns.setNo2022Materials(active)
 		state.no2022MaterialsEnabled = active
@@ -134,16 +137,76 @@ return function(ctx)
 	end
 
 	local function clearMonsterHitboxes()
-		for key, part in pairs(state.monsterHitboxParts) do
+		for key, entry in pairs(state.monsterHitboxParts) do
+			local part = type(entry) == "table" and entry.part or entry
 			if part and part.Parent then
 				part:Destroy()
 			end
 			state.monsterHitboxParts[key] = nil
 		end
+		lastHitboxSize = nil
+	end
+
+	local function stopMonsterHitboxLoop()
+		if monsterHitboxConn then
+			monsterHitboxConn:Disconnect()
+			monsterHitboxConn = nil
+		end
+	end
+
+	local function createMonsterHitboxPart(m, hrp, sz)
+		local old = m:FindFirstChild("CyanMonsterBox")
+		if old then
+			old:Destroy()
+		end
+
+		local part = Instance.new("Part")
+		part.Name = "CyanMonsterBox"
+		part.Shape = Enum.PartType.Block
+		part.Material = Enum.Material.SmoothPlastic
+		part.Transparency = 1
+		part.Size = Vector3.new(sz, sz, sz)
+		part.CFrame = hrp.CFrame
+		part.CanCollide = false
+		part.CanTouch = true
+		part.CanQuery = false
+		part.Anchored = true
+		part.Parent = m
+		return part
+	end
+
+	local function syncMonsterHitboxPositions()
+		if state.destroyed or not state.monsterHitboxEnabled or not fns.isInGame() then
+			return
+		end
+		for m, entry in pairs(state.monsterHitboxParts) do
+			if typeof(m) == "Instance" and m.Parent and type(entry) == "table" then
+				local hrp = entry.hrp
+				local hb = entry.part
+				if hrp and hrp.Parent and hb and hb.Parent then
+					hb.CFrame = hrp.CFrame
+				end
+			end
+		end
+	end
+
+	local function startMonsterHitboxLoop()
+		if monsterHitboxConn then
+			return
+		end
+		monsterHitboxConn = RunService.Heartbeat:Connect(function()
+			if state.destroyed or not state.monsterHitboxEnabled then
+				stopMonsterHitboxLoop()
+				clearMonsterHitboxes()
+				return
+			end
+			syncMonsterHitboxPositions()
+		end)
 	end
 
 	function fns.updateMonsterHitboxes()
 		if not fns.isInGame() or not state.monsterHitboxEnabled then
+			stopMonsterHitboxLoop()
 			clearMonsterHitboxes()
 			return
 		end
@@ -151,62 +214,53 @@ return function(ctx)
 		local floorObj = fns.getFloorFolder()
 		local monstersFolder = floorObj and floorObj:FindFirstChild("Monsters")
 		if not monstersFolder then
+			stopMonsterHitboxLoop()
 			clearMonsterHitboxes()
 			return
 		end
 
-		local activeKeys = {}
 		local sz = tonumber(state.monsterHitboxSize) or 20
-		local vecSize = Vector3.new(sz, sz, sz)
+		local sizeChanged = (lastHitboxSize ~= sz)
+		local vecSize = sizeChanged and Vector3.new(sz, sz, sz) or nil
+		local activeMonsters = {}
 
 		for _, m in ipairs(monstersFolder:GetChildren()) do
-			local hrp = m:FindFirstChild("HumanoidRootPart", true)
-			if hrp and hrp:IsA("BasePart") then
-				local key = m:GetDebugId()
-				activeKeys[key] = true
+			if m:IsA("Model") or m:IsA("Folder") then
+				local hrp = m:FindFirstChild("HumanoidRootPart", true)
+				if hrp and hrp:IsA("BasePart") then
+					activeMonsters[m] = true
+					local entry = state.monsterHitboxParts[m]
+					local hb = entry and entry.part
 
-				local hb = state.monsterHitboxParts[key]
-				if not hb or not hb.Parent or hb.Parent ~= m then
-					if hb and hb.Parent then
-						hb:Destroy()
+					if not hb or not hb.Parent or hb.Parent ~= m then
+						hb = createMonsterHitboxPart(m, hrp, sz)
+						state.monsterHitboxParts[m] = { part = hb, hrp = hrp }
+					else
+						entry.hrp = hrp
+						hb.Anchored = true
+						hb.CanCollide = false
+						if sizeChanged and vecSize then
+							hb.Size = vecSize
+						end
 					end
-					hb = Instance.new("Part")
-					hb.Name = "CyanMonsterBox"
-					hb.Shape = Enum.PartType.Block
-					hb.Material = Enum.Material.SmoothPlastic
-					hb.Transparency = 1
-					hb.CanCollide = true
-					hb.CanTouch = true
-					hb.CanQuery = true
-					hb.Anchored = false
-					hb.Massless = true
+
 					hb.CFrame = hrp.CFrame
-					hb.Parent = m
-
-					local weld = Instance.new("WeldConstraint")
-					weld.Name = "CyanMonsterWeld"
-					weld.Part0 = hrp
-					weld.Part1 = hb
-					weld.Parent = hb
-
-					state.monsterHitboxParts[key] = hb
 				end
-
-				hb.Size = vecSize
-				hb.Transparency = 1
-				hb.CanCollide = true
-				hb.Anchored = false
 			end
 		end
 
-		for key, hb in pairs(state.monsterHitboxParts) do
-			if not activeKeys[key] then
+		for m, entry in pairs(state.monsterHitboxParts) do
+			if not activeMonsters[m] or not m.Parent then
+				local hb = type(entry) == "table" and entry.part or entry
 				if hb and hb.Parent then
 					hb:Destroy()
 				end
-				state.monsterHitboxParts[key] = nil
+				state.monsterHitboxParts[m] = nil
 			end
 		end
+
+		lastHitboxSize = sz
+		startMonsterHitboxLoop()
 	end
 
 	function fns.setMonsterHitboxEnabled(active)
@@ -417,6 +471,7 @@ return function(ctx)
 		fns.clearEspByTag("mach")
 		fns.clearEspByTag("twst")
 		fns.clearEspByTag("item")
+		stopMonsterHitboxLoop()
 		clearMonsterHitboxes()
 	end
 
