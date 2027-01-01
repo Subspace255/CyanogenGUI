@@ -1,5 +1,5 @@
 -- modules/skins.lua
--- Skin presets, Twisted animation packs, Vintage fake skin loader, Head texture swapper, Name Changer, Fake Vote, and Overhead PrimaryPart test
+-- Skin presets, Twisted animation packs, Vintage fake skin loader, Head texture swapper, Name Changer, and Fake Vote
 
 return function(ctx)
 	local ReplicatedStorage = ctx.services.ReplicatedStorage
@@ -37,12 +37,6 @@ return function(ctx)
 	state.pickedVoteChar = state.pickedVoteChar or state.voteChoices[1]
 	state.voteDropOpen = state.voteDropOpen or false
 	state.fakeVoteCounts = state.fakeVoteCounts or {}
-
-	-- Overhead PrimaryPart test state
-	state.overheadPrimaryEnabled = state.overheadPrimaryEnabled or false
-	state.overheadPart = state.overheadPart or nil
-	state.origPrimaryPart = state.origPrimaryPart or nil
-	state.overheadConn = state.overheadConn or nil
 
 	local function findVoteRemote()
 		for _, inst in ipairs(ReplicatedStorage:GetDescendants()) do
@@ -100,95 +94,6 @@ return function(ctx)
 		bumpVisualVoteUi(target)
 		return true
 	end
-
-	-- 10-stud invisible PrimaryPart test helpers
-	local function destroyOverheadPart()
-		if state.overheadConn then
-			state.overheadConn:Disconnect()
-			state.overheadConn = nil
-		end
-		if state.overheadPart and state.overheadPart.Parent then
-			state.overheadPart:Destroy()
-		end
-		state.overheadPart = nil
-	end
-
-	function fns.setOverheadPrimaryPart(enabled, char)
-		char = char or lp.Character
-		state.overheadPrimaryEnabled = enabled == true
-
-		if not state.overheadPrimaryEnabled then
-			if char and state.origPrimaryPart and state.origPrimaryPart.Parent then
-				pcall(function()
-					char.PrimaryPart = state.origPrimaryPart
-				end)
-			end
-			state.origPrimaryPart = nil
-			destroyOverheadPart()
-			return
-		end
-
-		if not char then
-			return
-		end
-		local hrp = char:FindFirstChild("HumanoidRootPart")
-		if not hrp or not hrp:IsA("BasePart") then
-			return
-		end
-
-		if not state.origPrimaryPart and char.PrimaryPart and char.PrimaryPart ~= state.overheadPart then
-			state.origPrimaryPart = char.PrimaryPart
-		end
-
-		destroyOverheadPart()
-
-		local part = Instance.new("Part")
-		part.Name = "CyanogenOverheadPrimary"
-		part.Size = Vector3.new(2, 2, 2)
-		part.Transparency = 1
-		part.CanCollide = false
-		part.CanTouch = false
-		part.CanQuery = false
-		part.Massless = true
-		part.Anchored = false
-		part.CFrame = hrp.CFrame * CFrame.new(0, 10, 0)
-		part.Parent = char
-
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = hrp
-		weld.Part1 = part
-		weld.Parent = part
-
-		state.overheadPart = part
-		pcall(function()
-			char.PrimaryPart = part
-		end)
-
-		state.overheadConn = RunService.Heartbeat:Connect(function()
-			if state.destroyed or not state.overheadPrimaryEnabled then
-				return
-			end
-			local curChar = lp.Character
-			local curHrp = curChar and curChar:FindFirstChild("HumanoidRootPart")
-			if curChar and curHrp and state.overheadPart and state.overheadPart.Parent then
-				if curChar.PrimaryPart ~= state.overheadPart then
-					pcall(function()
-						curChar.PrimaryPart = state.overheadPart
-					end)
-				end
-			end
-		end)
-	end
-
-	lp.CharacterAdded:Connect(function(newChar)
-		if state.overheadPrimaryEnabled then
-			task.defer(function()
-				if not state.destroyed and state.overheadPrimaryEnabled then
-					fns.setOverheadPrimaryPart(true, newChar)
-				end
-			end)
-		end
-	end)
 
 	local skins = {
 		{
