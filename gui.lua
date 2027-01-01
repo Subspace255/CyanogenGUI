@@ -74,9 +74,19 @@ return function(ctx)
 	top.Parent = win
 
 	do
+		local hdrIcon = Instance.new("ImageLabel")
+		hdrIcon.Name = "CyanogenHeaderIcon"
+		hdrIcon.Size = UDim2.fromOffset(18, 18)
+		hdrIcon.Position = UDim2.fromOffset(10, 5)
+		hdrIcon.BackgroundTransparency = 1
+		hdrIcon.BorderSizePixel = 0
+		hdrIcon.Image = "rbxassetid://77413075013453"
+		hdrIcon.ZIndex = 13
+		hdrIcon.Parent = top
+
 		local title = Instance.new("TextLabel")
-		title.Size = UDim2.new(1, -76, 1, 0)
-		title.Position = UDim2.fromOffset(10, 0)
+		title.Size = UDim2.new(1, -100, 1, 0)
+		title.Position = UDim2.fromOffset(33, 0)
 		title.BackgroundTransparency = 1
 		title.Text = "Cyanogen Mod 1"
 		title.TextColor3 = textLight
@@ -517,6 +527,7 @@ return function(ctx)
 	local setTwistedDropOpen
 	local setFakeSkinDropOpen, rebuildFakeSkinDropdown
 	local setTitleDropOpen, rebuildTitleDropdown
+	local setVoteDropOpen
 
 	-- MAIN TAB: Left = Lobby / Both, Right = In-Game
 	do
@@ -602,6 +613,13 @@ return function(ctx)
 			fns.applyFullbright(state.fullbrightEnabled)
 		end)
 		addMainRow(bFb, bFbH, "any")
+
+		local bOverheadPart, bOverheadPartH = makeToggleBtn(mainList, "10-Stud PrimaryPart", 0, "overhead_primary", function()
+			return state.overheadPrimaryEnabled
+		end, function()
+			fns.setOverheadPrimaryPart(not state.overheadPrimaryEnabled, lp.Character)
+		end)
+		addMainRow(bOverheadPart, bOverheadPartH, "any")
 
 		local igHdr, igHdrH = makeMiniHdr(extraMainList, "In-Game", 4)
 		addMainRow(igHdr, igHdrH, "ingame")
@@ -855,6 +873,55 @@ return function(ctx)
 			fns.doKillSelf(lp.Character)
 		end)
 		addFunRow(bKill, bKillH, "any")
+
+		local voteHdr, voteHdrH = makeMiniHdr(funList, "Fake Vote (Fun)", 0)
+		addFunRow(voteHdr, voteHdrH, "any")
+
+		local voteDropBtn = Instance.new("TextButton")
+		voteDropBtn.Size = UDim2.new(1, -12, 0, 28)
+		voteDropBtn.Position = UDim2.fromOffset(6, 0)
+		voteDropBtn.BackgroundColor3 = boxDark
+		voteDropBtn.BackgroundTransparency = 0.25
+		voteDropBtn.TextColor3 = textLight
+		voteDropBtn.Font = Enum.Font.Code
+		voteDropBtn.TextSize = 12
+		voteDropBtn.Text = (state.pickedVoteChar or "Dessa") .. "   v"
+		voteDropBtn.BorderSizePixel = 0
+		voteDropBtn.AutoButtonColor = false
+		voteDropBtn.Parent = funList
+		local voteDropStroke = addStroke(voteDropBtn)
+		bindPressBounce(voteDropBtn, voteDropStroke)
+		addFunRow(voteDropBtn, 34, "any")
+
+		local voteDropList = Instance.new("ScrollingFrame")
+		voteDropList.Size = UDim2.new(1, -12, 0, 0)
+		voteDropList.Position = UDim2.fromOffset(6, 0)
+		voteDropList.BackgroundColor3 = bgDark
+		voteDropList.BackgroundTransparency = 0.08
+		voteDropList.BorderSizePixel = 0
+		voteDropList.ClipsDescendants = true
+		voteDropList.ScrollBarThickness = 4
+		voteDropList.ScrollBarImageColor3 = cyan
+		voteDropList.CanvasSize = UDim2.fromOffset(0, 0)
+		voteDropList.Visible = false
+		voteDropList.ZIndex = 32
+		voteDropList.Parent = funList
+		addStroke(voteDropList, cyan, 1)
+
+		local fakeVoteBtn = Instance.new("TextButton")
+		fakeVoteBtn.Size = UDim2.new(1, -12, 0, 28)
+		fakeVoteBtn.Position = UDim2.fromOffset(6, 0)
+		fakeVoteBtn.BackgroundColor3 = cyan
+		fakeVoteBtn.BackgroundTransparency = 0.15
+		fakeVoteBtn.TextColor3 = Color3.fromRGB(0, 0, 0)
+		fakeVoteBtn.Font = Enum.Font.Code
+		fakeVoteBtn.TextSize = 12
+		fakeVoteBtn.Text = "Fake Vote"
+		fakeVoteBtn.BorderSizePixel = 0
+		fakeVoteBtn.AutoButtonColor = false
+		fakeVoteBtn.Parent = funList
+		bindPressBounce(fakeVoteBtn, nil)
+		addFunRow(fakeVoteBtn, 34, "any")
 
 		local glHdr, glHdrH = makeMiniHdr(funExtraList, "Visual Twisted Whatever", 4)
 		addFunRow(glHdr, glHdrH, "ingame")
@@ -1110,6 +1177,7 @@ return function(ctx)
 				[funList] = 4,
 				[funExtraList] = 4,
 			}
+			local voteBtnY, fakeVoteBaseY = 0, 0
 			local slotBtnY, slotItemBtnY, applySlotBaseY, restoreSlotBaseY = 0, 0, 0, 0
 			local dropBtnY, spawnBaseY, clearBaseY = 0, 0, 0
 
@@ -1120,7 +1188,11 @@ return function(ctx)
 					local p = row.inst.Parent
 					local curY = curYByParent[p] or 4
 					row.inst.Position = UDim2.fromOffset(6, curY)
-					if row.inst == slotDropBtn then
+					if row.inst == voteDropBtn then
+						voteBtnY = curY
+					elseif row.inst == fakeVoteBtn then
+						fakeVoteBaseY = curY
+					elseif row.inst == slotDropBtn then
 						slotBtnY = curY
 					elseif row.inst == slotItemDropBtn then
 						slotItemBtnY = curY
@@ -1139,6 +1211,10 @@ return function(ctx)
 				end
 			end
 
+			local voteListH = state.voteDropOpen and math.min(#state.voteChoices * 26, 110) or 0
+			voteDropList.Position = UDim2.fromOffset(6, voteBtnY + 30)
+			fakeVoteBtn.Position = UDim2.fromOffset(6, fakeVoteBaseY + (state.voteDropOpen and (voteListH + 4) or 0))
+
 			local slotListH = (inGame and state.slotDropOpen) and math.min(#state.slotChoices * 26, 82) or 0
 			local slotItemListH = (inGame and state.slotItemDropOpen) and math.min(#state.slotItemOpts * 26, 110) or 0
 			slotDropList.Position = UDim2.fromOffset(6, slotBtnY + 30)
@@ -1152,6 +1228,62 @@ return function(ctx)
 			spawnItemBtn.Position = UDim2.fromOffset(6, spawnBaseY + ((inGame and state.itemDropOpen) and (fakeVisH + 4) or 0))
 			clearItemsBtn.Position = UDim2.fromOffset(6, clearBaseY + ((inGame and state.itemDropOpen) and (fakeVisH + 4) or 0))
 		end
+
+		setVoteDropOpen = function(v)
+			state.voteDropOpen = v
+			voteDropBtn.Text = (state.pickedVoteChar or "Dessa") .. (v and "   ^" or "   v")
+			local totalH = #state.voteChoices * 26
+			local visH = math.min(totalH, 110)
+			if v then
+				voteDropList.CanvasSize = UDim2.fromOffset(0, totalH)
+				voteDropList.Visible = true
+				voteDropList.Size = UDim2.new(1, -12, 0, 0)
+				TweenService:Create(voteDropList, tFast, { Size = UDim2.new(1, -12, 0, visH) }):Play()
+			else
+				local tw = TweenService:Create(voteDropList, tFast, { Size = UDim2.new(1, -12, 0, 0) })
+				tw:Play()
+				tw.Completed:Connect(function()
+					if not state.voteDropOpen then
+						voteDropList.Visible = false
+					end
+				end)
+			end
+			layoutFunRows(fns.isInGame())
+		end
+
+		for idx, cName in ipairs(state.voteChoices) do
+			local b = Instance.new("TextButton")
+			b.Size = UDim2.new(1, 0, 0, 26)
+			b.Position = UDim2.fromOffset(0, (idx - 1) * 26)
+			b.BackgroundColor3 = boxDark
+			b.BackgroundTransparency = 0.2
+			b.TextColor3 = textLight
+			b.Font = Enum.Font.Code
+			b.TextSize = 12
+			b.Text = cName
+			b.BorderSizePixel = 0
+			b.AutoButtonColor = false
+			b.ZIndex = 33
+			b.Parent = voteDropList
+			b.MouseEnter:Connect(function()
+				TweenService:Create(b, tFast, { BackgroundColor3 = cyan, BackgroundTransparency = 0.15, TextColor3 = Color3.fromRGB(0, 0, 0) }):Play()
+			end)
+			b.MouseLeave:Connect(function()
+				TweenService:Create(b, tFast, { BackgroundColor3 = boxDark, BackgroundTransparency = 0.2, TextColor3 = textLight }):Play()
+			end)
+			b.MouseButton1Click:Connect(function()
+				state.pickedVoteChar = cName
+				setVoteDropOpen(false)
+			end)
+		end
+
+		voteDropBtn.MouseButton1Click:Connect(function()
+			setVoteDropOpen(not state.voteDropOpen)
+		end)
+		fakeVoteBtn.MouseButton1Click:Connect(function()
+			fns.triggerFakeVote(state.pickedVoteChar)
+		end)
+		state.uiHooks.setVoteDropOpen = setVoteDropOpen
 
 		setSlotDropOpen = function(v)
 			state.slotDropOpen = v
@@ -1561,7 +1693,6 @@ return function(ctx)
 		bindPressBounce(changeTitleBtn, nil)
 		addSkinRow(changeTitleBtn, 34)
 
-		-- Right column (In-Game)
 		local hTwisted, hTwistedH = makeMiniHdr(skinExtraList, "Twisted Animations", 4)
 		addSkinRow(hTwisted, hTwistedH)
 
@@ -2448,6 +2579,9 @@ return function(ctx)
 				if state.slotItemDropOpen and setSlotItemDropOpen then
 					setSlotItemDropOpen(false)
 				end
+				if state.voteDropOpen and setVoteDropOpen then
+					setVoteDropOpen(false)
+				end
 			end
 			if tabName ~= "Skins" then
 				if state.twistedDropOpen and setTwistedDropOpen then
@@ -2571,6 +2705,7 @@ return function(ctx)
 			return
 		end
 		state.destroyed = true
+		fns.setOverheadPrimaryPart(false, lp.Character)
 		fns.clearFakeTitleEnforcer()
 		fns.restoreNameTagOverrides(lp.Character)
 		fns.restoreAllSlotOverrides()
@@ -2617,6 +2752,7 @@ return function(ctx)
 			if state.itemDropOpen and setItemDropOpen then setItemDropOpen(false) end
 			if state.slotDropOpen and setSlotDropOpen then setSlotDropOpen(false) end
 			if state.slotItemDropOpen and setSlotItemDropOpen then setSlotItemDropOpen(false) end
+			if state.voteDropOpen and setVoteDropOpen then setVoteDropOpen(false) end
 			if state.twistedDropOpen and setTwistedDropOpen then setTwistedDropOpen(false) end
 			if state.fakeSkinDropOpen and setFakeSkinDropOpen then setFakeSkinDropOpen(false) end
 			if state.titleDropOpen and setTitleDropOpen then setTitleDropOpen(false) end
@@ -2649,6 +2785,7 @@ return function(ctx)
 			if state.itemDropOpen and setItemDropOpen then setItemDropOpen(false) end
 			if state.slotDropOpen and setSlotDropOpen then setSlotDropOpen(false) end
 			if state.slotItemDropOpen and setSlotItemDropOpen then setSlotItemDropOpen(false) end
+			if state.voteDropOpen and setVoteDropOpen then setVoteDropOpen(false) end
 			if state.twistedDropOpen and setTwistedDropOpen then setTwistedDropOpen(false) end
 			if state.fakeSkinDropOpen and setFakeSkinDropOpen then setFakeSkinDropOpen(false) end
 			if state.titleDropOpen and setTitleDropOpen then setTitleDropOpen(false) end
