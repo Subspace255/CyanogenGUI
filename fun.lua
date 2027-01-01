@@ -10,15 +10,8 @@ return function(ctx)
 
 	state.spawnedFakeItems = state.spawnedFakeItems or {}
 	state.fakeItemPromptConns = state.fakeItemPromptConns or {}
-	state.heldFakeItem = state.heldFakeItem or nil
 
 	local FAKE_MARKER_NAME = "IsCyanFakeItem"
-
-	local function notifyFakeSlotUi()
-		if state.uiHooks and state.uiHooks.refreshFakeSlotUi then
-			state.uiHooks.refreshFakeSlotUi()
-		end
-	end
 
 	local function getTargetItemsFolder()
 		local floorObj = fns.getFloorFolder and fns.getFloorFolder() or nil
@@ -348,11 +341,6 @@ return function(ctx)
 		end
 	end
 
-	function fns.clearFakeSlot()
-		state.heldFakeItem = nil
-		notifyFakeSlotUi()
-	end
-
 	function fns.getItemTemplates()
 		local out = {}
 		local itemsRoot = ReplicatedStorage:FindFirstChild("Items")
@@ -472,10 +460,7 @@ return function(ctx)
 			if plr ~= lp then
 				return
 			end
-			state.heldFakeItem = {
-				name = opt.name,
-				source = opt.source,
-			}
+			fns.applySlotOverride(state.pickedSlotName, opt.name)
 			for i = #state.spawnedFakeItems, 1, -1 do
 				if state.spawnedFakeItems[i] == clone then
 					table.remove(state.spawnedFakeItems, i)
@@ -485,7 +470,6 @@ return function(ctx)
 			if clone and clone.Parent then
 				clone:Destroy()
 			end
-			notifyFakeSlotUi()
 		end)
 		table.insert(state.fakeItemPromptConns, conn)
 	end
@@ -543,17 +527,6 @@ return function(ctx)
 		attachPickupPrompt(clone, opt, mainPart, spawnCf)
 		table.insert(state.spawnedFakeItems, clone)
 		return clone
-	end
-
-	function fns.dropHeldFakeItem()
-		if not state.heldFakeItem then
-			return nil
-		end
-		local itemToDrop = state.heldFakeItem
-		state.heldFakeItem = nil
-		local spawned = fns.spawnFakeItem(itemToDrop)
-		notifyFakeSlotUi()
-		return spawned
 	end
 
 	ctx.actionMap["fun_spin"] = function()
@@ -632,6 +605,4 @@ return function(ctx)
 		fns.spawnFakeItem(state.pickedFakeItem)
 	end
 	ctx.actionMap["fun_clearfakeitems"] = fns.clearFakeItems
-	ctx.actionMap["fun_dropfakeitem"] = fns.dropHeldFakeItem
-	ctx.actionMap["fun_clearfakeslot"] = fns.clearFakeSlot
 end
