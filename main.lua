@@ -1,9 +1,10 @@
 -- modules/main.lua
--- Speed, JumpPower, 2022 Materials, FOV, Fullbright, Auto GTE, Machine/Item TP, and ESPs
+-- Speed, JumpPower, Travel Boost, 2022 Materials, FOV, Fullbright, Auto GTE, Machine/Item TP, and ESPs
 
 return function(ctx)
 	local MaterialService = ctx.services.MaterialService
 	local ReplicatedStorage = ctx.services.ReplicatedStorage
+	local RunService = ctx.services.RunService
 	local lp = ctx.lp
 	local pgui = ctx.pgui
 	local state = ctx.state
@@ -11,6 +12,10 @@ return function(ctx)
 	local cyan = ctx.theme.cyan
 	local origLighting = ctx.origLighting
 	local origFov = ctx.origFov
+
+	state.travelBoostEnabled = state.travelBoostEnabled or false
+	state.travelBoostSpeed = state.travelBoostSpeed or 140
+	local travelBoostConn = nil
 
 	function fns.setNo2022Materials(active)
 		state.no2022MaterialsEnabled = active
@@ -53,6 +58,48 @@ return function(ctx)
 			hum.WalkSpeed = state.baseWalkSpeed
 		end
 		state.lastAppliedWalkSpeed = nil
+	end
+
+	function fns.setTravelBoost(active, speedVal)
+		state.travelBoostEnabled = active == true
+		if speedVal ~= nil then
+			state.travelBoostSpeed = tonumber(speedVal) or state.travelBoostSpeed
+		end
+
+		if travelBoostConn then
+			travelBoostConn:Disconnect()
+			travelBoostConn = nil
+		end
+
+		if not state.travelBoostEnabled then
+			local hum = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+			if hum then
+				fns.restoreWalkSpeed(hum)
+			end
+			return
+		end
+
+		travelBoostConn = RunService.Heartbeat:Connect(function()
+			if state.destroyed or not state.travelBoostEnabled then
+				return
+			end
+			local char = lp.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			if not hum or not root then
+				return
+			end
+
+			hum.WalkSpeed = state.travelBoostSpeed
+			if hum.MoveDirection.Magnitude > 0.05 then
+				local flatDir = Vector3.new(hum.MoveDirection.X, 0, hum.MoveDirection.Z).Unit
+				root.AssemblyLinearVelocity = Vector3.new(
+					flatDir.X * state.travelBoostSpeed,
+					root.AssemblyLinearVelocity.Y,
+					flatDir.Z * state.travelBoostSpeed
+				)
+			end
+		end)
 	end
 
 	function fns.applyFullbright(active)
@@ -481,6 +528,12 @@ return function(ctx)
 		end
 		if state.refreshes.setspeed then
 			state.refreshes.setspeed()
+		end
+	end
+	ctx.actionMap["main_travelboost"] = function()
+		fns.setTravelBoost(not state.travelBoostEnabled)
+		if state.refreshes.travelboost then
+			state.refreshes.travelboost()
 		end
 	end
 	ctx.actionMap["main_jumppower"] = function()
