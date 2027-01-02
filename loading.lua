@@ -41,8 +41,8 @@ return function(ctx)
 
 	local ringSize = 220
 	local centerYOffset = -24
-	local dotSize = 28 -- matches the visual stroke width of the loading circle
-	local dotSpacing = 244
+	local dotSize = 28 -- matches the stroke width of the loading circle
+	local dotSpacing = 200
 
 	local dotHolder = Instance.new("Frame")
 	dotHolder.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -161,15 +161,13 @@ return function(ctx)
 			Scale = 1,
 		}):Play()
 
-		local fadeTween = TweenService:Create(dot, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		return TweenService:Create(dot, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			BackgroundColor3 = cyan,
 		})
-		fadeTween:Play()
-		return fadeTween
 	end
 
 	task.spawn(function()
-		-- 1. Darken the screen to 0.5 transparency
+		-- 1. Darken the screen to 0.5
 		local darkenTween = TweenService:Create(loader, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			BackgroundTransparency = 0.5,
 		})
@@ -184,33 +182,39 @@ return function(ctx)
 			return
 		end
 
-		-- 2. First cyan circle forms and flashes white -> cyan
-		flashDot(dot1, dot1Scale)
+		-- 2. First dot flashes white -> cyan
+		local dot1Fade = flashDot(dot1, dot1Scale)
+		dot1Fade:Play()
 
-		-- 3. Second cyan circle appears 0.7s after the first one and flashes white -> cyan
+		-- 3. Second dot appears 0.7s later and flashes white -> cyan
 		task.wait(0.7)
 		if state.destroyed then
 			cleanupChime()
 			return
 		end
 		local dot2Fade = flashDot(dot2, dot2Scale)
-		dot2Fade.Completed:Wait()
+		dot2Fade:Play()
 
-		task.wait(0.15)
-		if state.destroyed then
-			cleanupChime()
-			return
-		end
+		-- 4. Loading circle appears immediately as the flash starts (dots fade out)
+		loadCircle.ImageTransparency = 0
+		TweenService:Create(loadCircle, tOut, { ImageTransparency = 0 }):Play()
 
-		-- Fade out the two-dot line right as the loader appears
-		TweenService:Create(dot1, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		local spinConn = RunService.RenderStepped:Connect(function(dt)
+			if state.destroyed then
+				return
+			end
+			loadCircle.Rotation = (loadCircle.Rotation + (dt * 240)) % 360
+		end)
+		state.spinConn = spinConn
+
+		TweenService:Create(dot1, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			BackgroundTransparency = 1,
 		}):Play()
-		TweenService:Create(dot2, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		TweenService:Create(dot2, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			BackgroundTransparency = 1,
 		}):Play()
 
-		-- 4. Loading ring, glow, icon, and text appear
+		-- Glow, icon, and text follow right in
 		glowRing.BackgroundTransparency = 0.94
 		TweenService:Create(glowRing, TweenInfo.new(0.75, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
 			Size = UDim2.fromOffset(268, 268),
@@ -223,27 +227,15 @@ return function(ctx)
 
 		task.wait(0.12)
 		if state.destroyed then
+			if spinConn then
+				spinConn:Disconnect()
+			end
 			cleanupChime()
 			return
 		end
 		loadTxt.Position = UDim2.fromOffset(0, txtH)
 		loadTxt.TextTransparency = 0
 		TweenService:Create(loadTxt, tOut, { Position = UDim2.fromOffset(0, 0) }):Play()
-
-		task.wait(0.12)
-		if state.destroyed then
-			cleanupChime()
-			return
-		end
-		TweenService:Create(loadCircle, tOut, { ImageTransparency = 0 }):Play()
-
-		local spinConn = RunService.RenderStepped:Connect(function(dt)
-			if state.destroyed then
-				return
-			end
-			loadCircle.Rotation = (loadCircle.Rotation + (dt * 240)) % 360
-		end)
-		state.spinConn = spinConn
 
 		task.wait(1.3)
 		if state.destroyed then
