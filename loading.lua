@@ -41,42 +41,42 @@ return function(ctx)
 
 	local ringSize = 220
 	local centerYOffset = -24
-	local dotSize = 28 -- matches the stroke width of the loading circle
+	local dotSize = 28
 	local dotSpacing = 200
 
-	local dotHolder = Instance.new("Frame")
-	dotHolder.AnchorPoint = Vector2.new(0.5, 0.5)
-	dotHolder.Size = UDim2.fromOffset(dotSpacing + dotSize, dotSize)
-	dotHolder.Position = UDim2.new(0.5, 0, 0.5, centerYOffset)
-	dotHolder.BackgroundTransparency = 1
-	dotHolder.BorderSizePixel = 0
-	dotHolder.ZIndex = 203
-	dotHolder.Parent = loader
+	local lineHolder = Instance.new("Frame")
+	lineHolder.AnchorPoint = Vector2.new(0.5, 0.5)
+	lineHolder.Size = UDim2.fromOffset(dotSpacing + dotSize, dotSize)
+	lineHolder.Position = UDim2.new(0.5, 0, 0.5, centerYOffset)
+	lineHolder.BackgroundTransparency = 1
+	lineHolder.BorderSizePixel = 0
+	lineHolder.ZIndex = 203
+	lineHolder.Parent = loader
 
-	local function makeDot(xPos)
-		local dot = Instance.new("Frame")
-		dot.AnchorPoint = Vector2.new(0.5, 0.5)
-		dot.Size = UDim2.fromOffset(dotSize, dotSize)
-		dot.Position = UDim2.fromOffset(xPos, dotSize * 0.5)
-		dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-		dot.BackgroundTransparency = 1
-		dot.BorderSizePixel = 0
-		dot.ZIndex = 203
-		dot.Parent = dotHolder
+	local function makeCircle(xCenter)
+		local c = Instance.new("Frame")
+		c.AnchorPoint = Vector2.new(0.5, 0.5)
+		c.Size = UDim2.fromOffset(dotSize, dotSize)
+		c.Position = UDim2.fromOffset(xCenter, dotSize * 0.5)
+		c.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		c.BackgroundTransparency = 1
+		c.BorderSizePixel = 0
+		c.ZIndex = 203
+		c.Parent = lineHolder
 
 		local corner = Instance.new("UICorner")
 		corner.CornerRadius = UDim.new(1, 0)
-		corner.Parent = dot
+		corner.Parent = c
 
 		local scale = Instance.new("UIScale")
-		scale.Scale = 0.25
-		scale.Parent = dot
+		scale.Scale = 0.2
+		scale.Parent = c
 
-		return dot, scale
+		return c, scale
 	end
 
-	local dot1, dot1Scale = makeDot(dotSize * 0.5)
-	local dot2, dot2Scale = makeDot(dotSize * 0.5 + dotSpacing)
+	local circle1, scale1 = makeCircle(dotSize * 0.5)
+	local circle2, scale2 = makeCircle(dotSize * 0.5 + dotSpacing)
 
 	local glowRing = Instance.new("Frame")
 	glowRing.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -152,53 +152,61 @@ return function(ctx)
 	loadTxt.ZIndex = 202
 	loadTxt.Parent = txtMask
 
-	local function flashDot(dot, dotScale)
-		dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-		dot.BackgroundTransparency = 0
-		dotScale.Scale = 0.35
+	local function flashCircle(c, s)
+		c.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		c.BackgroundTransparency = 0
+		s.Scale = 0.25
 
-		TweenService:Create(dotScale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		TweenService:Create(s, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			Scale = 1,
 		}):Play()
-
-		return TweenService:Create(dot, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		TweenService:Create(c, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			BackgroundColor3 = cyan,
-		})
+		}):Play()
 	end
 
 	task.spawn(function()
-		-- 1. Darken the screen to 0.5
-		local darkenTween = TweenService:Create(loader, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		-- Darken screen to 0.5
+		local fadeBg = TweenService:Create(loader, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			BackgroundTransparency = 0.5,
 		})
-		darkenTween:Play()
+		fadeBg:Play()
 		pcall(function()
 			chime:Play()
 		end)
-		darkenTween.Completed:Wait()
+		fadeBg.Completed:Wait()
 
 		if state.destroyed then
 			cleanupChime()
 			return
 		end
 
-		-- 2. First dot flashes white -> cyan
-		local dot1Fade = flashDot(dot1, dot1Scale)
-		dot1Fade:Play()
+		-- Circle 1 flashes white -> cyan
+		flashCircle(circle1, scale1)
 
-		-- 3. Second dot appears 0.7s later and flashes white -> cyan
+		-- Circle 2 appears 0.7s later and flashes white -> cyan
 		task.wait(0.7)
 		if state.destroyed then
 			cleanupChime()
 			return
 		end
-		local dot2Fade = flashDot(dot2, dot2Scale)
-		dot2Fade:Play()
+		flashCircle(circle2, scale2)
 
-		-- 4. Loading circle appears immediately as the flash starts (dots fade out)
+		-- Loading circle comes in right after the flash
+		task.wait(0.35)
+		if state.destroyed then
+			cleanupChime()
+			return
+		end
+
+		TweenService:Create(circle1, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			BackgroundTransparency = 1,
+		}):Play()
+		TweenService:Create(circle2, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			BackgroundTransparency = 1,
+		}):Play()
+
 		loadCircle.ImageTransparency = 0
-		TweenService:Create(loadCircle, tOut, { ImageTransparency = 0 }):Play()
-
 		local spinConn = RunService.RenderStepped:Connect(function(dt)
 			if state.destroyed then
 				return
@@ -207,14 +215,6 @@ return function(ctx)
 		end)
 		state.spinConn = spinConn
 
-		TweenService:Create(dot1, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			BackgroundTransparency = 1,
-		}):Play()
-		TweenService:Create(dot2, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			BackgroundTransparency = 1,
-		}):Play()
-
-		-- Glow, icon, and text follow right in
 		glowRing.BackgroundTransparency = 0.94
 		TweenService:Create(glowRing, TweenInfo.new(0.75, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
 			Size = UDim2.fromOffset(268, 268),
@@ -225,14 +225,6 @@ return function(ctx)
 		loadScale.Scale = 0.2
 		TweenService:Create(loadScale, tBack, { Scale = 1 }):Play()
 
-		task.wait(0.12)
-		if state.destroyed then
-			if spinConn then
-				spinConn:Disconnect()
-			end
-			cleanupChime()
-			return
-		end
 		loadTxt.Position = UDim2.fromOffset(0, txtH)
 		loadTxt.TextTransparency = 0
 		TweenService:Create(loadTxt, tOut, { Position = UDim2.fromOffset(0, 0) }):Play()
