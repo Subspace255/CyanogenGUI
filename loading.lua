@@ -42,7 +42,7 @@ return function(ctx)
 	local ringSize = 220
 	local centerYOffset = -24
 	local dotSize = 28 -- matches the visual stroke width of the loading circle
-	local dotSpacing = 44
+	local dotSpacing = 244
 
 	local dotHolder = Instance.new("Frame")
 	dotHolder.AnchorPoint = Vector2.new(0.5, 0.5)
